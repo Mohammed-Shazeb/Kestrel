@@ -20,15 +20,15 @@ Choose **Normal**, set the light to **Sunset**, and leave **Swing assist** on. H
 
 Try **Ultra** on a desktop or laptop with a dedicated GPU. Switch to **Balanced** or **Performance** if the frame rate dips.
 
-| [![Prism swinging through the city at night](docs/night.jpg)](docs/night.jpg) | [![Relay on the red steps in Times Square](docs/square.jpg)](docs/square.jpg) |
-|:---:|:---:|
-| **Prism · Night run** | **Relay · Times Square** |
+[![Relay leaps above the rooftops with the skyline across the river](docs/rooftops.jpg)](docs/rooftops.jpg)
+
+[![Sunset reflected in the glass towers along the avenue](docs/avenue.jpg)](docs/avenue.jpg)
 
 ## Last Signal
 
 Five connected chapters take you from an ambulance pursuit to a rooftop showdown. Learn the counter timing, fight through three boss phases and decide how the story ends. Checkpoints let you pick up where you left off.
 
-![Prism in a rooftop fight above the city at night](docs/combat.jpg)
+[![Relay clears the last rooftop over the bridge at sunset](docs/river.jpg)](docs/river.jpg)
 
 ## Controls
 

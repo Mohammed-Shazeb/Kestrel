@@ -19,7 +19,7 @@
 !/skyline/*.cjs
 !/docs/
 !/docs/launch.jpg
-!/docs/night.jpg
-!/docs/combat.jpg
-!/docs/square.jpg
+!/docs/rooftops.jpg
+!/docs/river.jpg
+!/docs/avenue.jpg
 !/*.py
