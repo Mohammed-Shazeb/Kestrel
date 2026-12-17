@@ -40,7 +40,7 @@ function buildSkyline(T){
  float rect(vec2 uv,vec2 halfsize,vec2 aa){
   vec2 s=1.-smoothstep(halfsize-aa,halfsize+aa,abs(uv-.5));return s.x*s.y;
  }
- float city(vec2 p){if(repeatZone>0.)p.y=mod(p.y,repeatZone);return texture2D(blocksMap,p/5120.+.5).r*320.;}
+ float city(vec2 p){if(repeatZone>0.)p.y=mod(p.y,repeatZone);return texture2D(blocksMap,p/5632.+.5).r*320.;}
  void main(){
   bool night=mode==1.,gold=mode==2.;
   vec3 sun=normalize(gold?vec3(.3764,.36,1.):vec3(.54,.92,-.49));
@@ -119,6 +119,18 @@ function buildSkyline(T){
     else if(kind<4.5)c=vec3(.82,.68,.49)*irradiance;
     /* surfaces.glsl */
   }
+  if(night){
+    // Street lamps wash lower masonry. A few towers light their parapets.
+    float identity=hash(vec2(seed,41.));
+    float wash=exp(-max(P.y-3.,0.)*.148);
+    c+=mix(vec3(.16,.065,.022),vec3(.036,.078,.14),identity)*wash;
+    if(kind<.5&&abs(N.y)<.1&&S.y>46.&&identity>.54){
+      float below=S.y-L.y;
+      vec3 crown=identity>.93?vec3(.95,.13,.075):identity>.78?vec3(.18,.49,.92):vec3(.91,.57,.25);
+      float shafts=pow(.5+.5*cos(6.283*xy.x*floor(width/5.)/width),3.);
+      c+=crown*exp(-below*.34)*(.115+.44*shafts);
+    }
+  }
   if(gold){
     float horizon=pow(max(0.,dot(-V,sun)),5.);
     float soft=1.-exp(-ds*.0041);
@@ -131,7 +143,7 @@ function buildSkyline(T){
     c+=vec3(.185,.143,.082)*rim*light*lit;
     c+=vec3(.017,.015,.011)*(1.-air);
   }
-  float mist=1.-exp(-max(ds-42.,0.)*(night?.00154:gold?.00152:.00138));
+  float mist=1.-exp(-max(ds-42.,0.)*(night?.00121:gold?.00152:.00138));
   gl_FragColor=vec4(mix(c,haze,mist),1.);
  }`});
  const prototype=new T.BoxGeometry(1,1,1);
@@ -143,13 +155,15 @@ function buildSkyline(T){
  function structure(x,z,w,d,h,base=0,roof=true,pass=false){
   if(h<=base+.75||w<=1||d<=1)return;
   const g=store(x,z),seed=Math.abs(Math.sin(x*95.1+z*69.29)*8411)%1;
-  const style=h>155?[0,2,3,5][Math.floor(seed*4)]:h<48?[4,1,2,4][Math.floor(seed*4)]:Math.floor(seed*6);
+  const residential=h<52&&(z>1450||z< -1320);
+  const waterfront=h>68&&((x>1630&&z<1440)||(x< -1730&&z> -680&&z<450));
+  const style=residential?[1,4,4,2,1,5][Math.floor(seed*6)]:waterfront?[0,3,5,3][Math.floor(seed*4)]:h>155?[0,2,3,5][Math.floor(seed*4)]:h<48?[4,1,2,4][Math.floor(seed*4)]:Math.floor(seed*6);
   const glass=style===0||style===3, levels=Math.max(1,Math.round((h-base)/(glass?3.95:3.52)));
   const add=(list,X,Y,Z,W,H,B,kind)=>list&&list.push([X,Y,Z,W,H,B,kind,seed,style,levels]);
   const detail=(...args)=>add(g.trim,...args),body=(...args)=>add(g.body,...args);
   if(!pass){
   g.spec.push([x,z,w,d,h,base,roof]);
-  for(let j=Math.ceil((z-d)/2.5+1023.5);j<=(z+d)/2.5+1023.5;j++)for(let i=Math.ceil((x-w)/2.5+1023.5);i<=(x+w)/2.5+1023.5;i++){
+  for(let j=Math.ceil((z-d)/2.75+1023.5);j<=(z+d)/2.75+1023.5;j++)for(let i=Math.ceil((x-w)/2.75+1023.5);i<=(x+w)/2.75+1023.5;i++){
     const at=j*2048+i;height[at]=Math.max(height[at],Math.min(255,Math.round(h*255/320)))
   }
   }

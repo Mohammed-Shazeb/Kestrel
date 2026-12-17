@@ -17,6 +17,7 @@ function resetFlight(){
  Object.assign(r,{orbitInput:0,wings:0,wingState:'folded',glide:false,diving:false,
   flow:0,flips:0,flipDuration:0,follow:null,quality:0,crest:0,lastGrip:null,releasePower:0,releaseSide:1,releaseSpin:0,launch:-9,perched:false,zipping:0,zip:null,
   releasedAt:-100,autowing:false,airTime:0,reverse:false,carried:false,water:false,
+  stroke:0,splashAt:-10,wetKick:false,swimSpeed:0,
   turnReady:true,turnCount:0,turnScan:0,turns:0,turnAt:-10,cornerExit:-10,
   arm:null,view:null,vision:1,wallX:0,wallZ:0,wallDelay:0,wall:0,airBrake:0,dynamic:[],px:Infinity,pz:Infinity,
   nearX:Infinity,nearZ:Infinity,failAt:-10,oldAction:false,oldBrake:false,oldDive:false});
@@ -152,7 +153,7 @@ function latch(){
  if(target.fast>.36&&p.vy< -29)r.caught=elapsed;
  placeCab();
  if(ground||r.water){
-  ground=false;p.vy=17.5;p.jumpAt=elapsed;
+  ground=false;r.water=false;p.vy=17.5;p.jumpAt=elapsed;
   const push=clamp(8-r.dx*sin(r.theta)-r.dz*cos(r.theta),0,8);
   r.dx+=push*sin(r.theta);r.dz+=push*cos(r.theta)
  }
@@ -180,7 +181,7 @@ function roamJump(){
  if(ground||airJump||r.water){
   p.jumpAt=elapsed;p.trick=0;p.vy=ground||r.water?14.8:clamp(p.vy+10.4,10,21);
   if(!ground)airJump=false;
-  ground=false;r.autowing=false;
+  ground=false;r.water=false;r.autowing=false;
  }
 }
 function glideControl(r,dt,manual,dive,swing,brake,v){
@@ -291,7 +292,7 @@ function freeStep(dt){
  const oldX=r.x,oldZ=r.z,oldy=p.y,was=ground,carried=r.carried;
  let steering=clamp(Number(!!(held.KeyD||held.ArrowRight))-Number(!!(held.KeyA||held.ArrowLeft))+(drag?.x||0),-1,1);
  const up=!!(held.Space||held.Lift),brake=!!(held.KeyS||held.ArrowDown||held.Brake);
- const dive=!!(held.KeyFalling||held.KeyQ||held.Dive)&&!ground;
+ const dive=!!(held.KeyFalling||held.KeyQ||held.Dive)&&!ground&&!r.water;
  const swing=!!(held.KeyE||held.Mouse)&&!brake&&!dive&&!r.zip&&!r.zipping;
  const boost=!!(held.ShiftLeft||held.ShiftRight||held.Boost);
  const forward=!!(held.KeyW||held.ArrowUp||held.Forward||boost);
@@ -325,7 +326,7 @@ function freeStep(dt){
    if(!r.wings)beginZip(r)
  }
  if(swing&&!rope&&!p.locked&&cool<=0&&p.vy<=(r.crest?15:22)&&r.wall<.16&&(!r.crest||elapsed>=r.crest))latch();
- if(up&&ground&&!r.oldAction)roamJump();
+ if(up&&(ground||r.water)&&!r.oldAction)roamJump();
  r.oldAction=up;
  if(boost&&!p.boosting&&!ground&&!r.water&&!r.glide&&r.wings<.05&&elapsed-(p.surge??-3)>1.2){
   r.dx+=X*13;r.dz+=Z*13;p.surge=elapsed;
@@ -334,7 +335,13 @@ function freeStep(dt){
  // Active wall contact requires forward input every step, not a permanent latch.
  const pushing=(forward||swing||up)&&!brake&&!dive;
  if(r.zip)guideZip(r,dt);
- else if(ground||r.water&&!rope){
+ else if(r.water&&!rope){
+  const target=brake?0:forward?(boost?6.8:3.65):0;
+  const k=1-Math.exp(-dt*(brake?8:forward?4.3:3.1));
+  r.dx=mix(r.dx,X*target,k);r.dz=mix(r.dz,Z*target,k);
+  if(Math.hypot(r.dx,r.dz)<.015)r.dx=r.dz=0;
+  p.vy=0;
+ }else if(ground){
   const reverse=brake&&!held.Brake&&!forward;
   const target=brake?(reverse?-3.35:0):forward?(boost?l.sprint:l.groundSpeed):0;
   const k=1-Math.exp(-dt*(brake?13.5:11));
@@ -386,24 +393,39 @@ function freeStep(dt){
    if(rope)unhook(false,false)
   }
  }
- if(abs(r.x)>cityBounds.x-7){r.x=clamp(r.x,7-cityBounds.x,cityBounds.x-7);r.dx=0}
- if(abs(r.z)>cityBounds.z-7){r.z=clamp(r.z,7-cityBounds.z,cityBounds.z-7);r.dz=0}
- if((abs(r.x)>cityBounds.x-30||abs(r.z)>cityBounds.z-31)&&(!r.edge||elapsed-r.edge>6)){
+ const endX=cityBounds.x+cityBounds.offshore,endZ=cityBounds.z+cityBounds.offshore;
+ if(abs(r.x)>endX){r.x=clamp(r.x,-endX,endX);r.dx=0}
+ if(abs(r.z)>endZ){r.z=clamp(r.z,-endZ,endZ);r.dz=0}
+ if((abs(r.x)>endX-26||abs(r.z)>endZ-26)&&(!r.edge||elapsed-r.edge>6)){
   tip('City limit  /  Turn back or open the map',2.5);r.edge=elapsed
  }
  p.y=Math.min(325,p.y);
  r.distance+=Math.hypot(r.x-oldX,r.z-oldZ);p.z=r.distance;p.x=0;
  p.v=Math.hypot(r.dx,r.dz);p.vx=r.dx*Z-r.dz*X;
  let floorY=1+levelAt(r.x,r.z,Math.max(oldy,p.y),r.close);
- let water=waterAt(r.x,r.z)&&floorY<1.18&&!crossLink(r.x,r.z);
+ const inChannel=waterAt(r.x,r.z)&&!crossLink(r.x,r.z);
+ const water=inChannel&&floorY<1.18;
+ // Keep the collision capsule on the surface while the rig swims below it.
+ if(water)floorY=beyondShore(r.x,r.z)?.91:1.02;
  p.clearance=Math.max(0,p.y-floorY);
- ground=p.y<=floorY+(was?.21:.001)&&p.vy<=0;
+ ground=p.y<=floorY+(was?.21:r.water?.16:.001)&&p.vy<=0;
  if(ground){p.y=floorY;p.vy=0;p.clearance=0}
- r.water=ground&&water;
+ const swimming=r.water;
+ r.water=ground&&water&&!r.zip;
  if(r.water){
-  // Water skimming replaces the old invisible hovering floor. Space exits it.
-  ground=false;airJump=true;p.y=1.02;
-  if(swing&&!rope&&!r.wetKick){p.vy=10.5;r.wetKick=true}
+  if(!swimming){
+   if(rope)unhook(false,false);
+   const damp=Math.min(.52,7/Math.max(1,p.v));
+   r.dx*=damp;r.dz*=damp;p.v*=damp;p.vx*=damp;
+   r.splashAt=elapsed;r.stroke=0;
+   r.follow=null;r.glide=r.autowing=r.diving=false;r.wingState='folded';
+   r.wings=r.wall=r.airTime=r.flipDuration=r.quality=r.flow=chain=0;
+   if(!r.swimHint){tip('Swim  W  /  Sprint  Shift  /  Leap  Space',2.8);r.swimHint=true}
+  }
+  ground=false;airJump=true;
+  r.swimSpeed=sweepEase(p.v,.12,3.65);
+  r.stroke=(r.stroke+dt*(2.5+2.45*r.swimSpeed+.45*p.v))%(2*PI);
+  if(swing&&!r.wetKick){p.vy=10.5;r.wetKick=true;r.water=false;p.jumpAt=elapsed}
  }
  if(!swing)r.wetKick=false;
  r.carried=false;

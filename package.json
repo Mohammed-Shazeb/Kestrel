@@ -10,6 +10,6 @@
   "private": true,
   "scripts": {
     "build": "node game/math.cjs && node game/build.cjs && node skyline/pages.cjs",
-    "test": "node skyline/qa.cjs swing-check flight action filament story"
+    "test": "node skyline/qa.cjs atlas-check flight swing-check action water-map swim-check filament story"
   }
 }

@@ -39,6 +39,12 @@ module.exports=(replace,after,read,at)=>{
  if(district===91){height=18+Math.floor(rand(4)*3)*3.15;high=false;kind=0}
  if(district===89||district===92){height=22+Math.floor(rand(4)*8)*3.55;high=false;kind=1}
  if(district===90)kind=0;
+ // Residential blocks step down away from transit corridors and the harbor.
+ if((z>1570||z< -1430)&&!high&&district!==90){
+   const arterial=i%5===0||j%6===0;
+   height=(arterial?9:4)*3.25+floor(rand(91)*(arterial?9:4))*3.25;
+ }
+ if(z<0&&z> -1300&&x>1540&&x<1900&&rand(51)>.47)height=63+rand(43)*86;
  obj.arch=district;
  `);
  after(1092,'if(obj.arch)districtVolumes(obj);');

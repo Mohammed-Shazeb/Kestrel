@@ -237,7 +237,7 @@ const heroes=(()=>{
    }
    x0+=r.x;x1+=r.x;y0+=p.y-1;y1+=p.y-1;z0+=r.z;z1+=r.z;
    let loX=-1,loZ=-1,hiX=1,hiZ=1,hiY=1;
-   let loY=Math.max(-1,p.y-1-(p.clearance??1)-y0+.002);
+   let loY=r.water?-2:Math.max(-1,p.y-1-(p.clearance??1)-y0+.002);
    // Constrain the presentation to the same side of each solid as the
    // swept player body. Leave velocity, rope length and movement untouched.
    for(const b of r.close){
@@ -387,7 +387,8 @@ const heroes=(()=>{
    }else if(p.prep>0){
      choice='Takeoff';motion='Land';t=.08+.19*clamp(1-p.prep/.32);
    }else if(!menu){
-     if(route?.perched){choice='Perch';motion='Land';t=.26}
+     if(route?.water){choice='Swim'}
+     else if(route?.perched){choice='Perch';motion='Land';t=.26}
      else if(route?.zip){choice='Zip';motion='Reach'}
      else if(rope){motion='Swing';choice=mirror?'Swing.L':'Swing.R';t=rope.age}
      else if(ground){
@@ -586,6 +587,24 @@ const heroes=(()=>{
      arm(1,-.18-.14*trail+.74*reach,-.39,.49-.13*drift+.46*roll,.23);
      leg(-1,1.11-.83*drop+.16*trail+1.49*roll,1.69-.98*drop+.16*drift+1.43*roll,.39+.14*roll,.45);
      leg(1,-.11+.12*drift+.74*roll,.37+.12*trail+1.17*roll,.27+.07*float,.68-.31*roll);
+   }
+   if(choice==='Swim'){
+     const u=route.stroke,drive=route.swimSpeed,roll=sin(u)*drive;
+     const dip=.13*Math.exp(-6*(elapsed-route.splashAt));
+     scratchHip.set(.032*roll,-.505+.34*drive+.033*cos(2*u)-dip,-.26*drive);
+     pose('Hips',.13+1.13*drive,.04*roll,.18*roll);
+     pose('Spine',-.08*drive,0,.09*roll);
+     pose('Chest',-.1*drive,0,.13*roll);
+     pose('Neck',-.39*drive,-.24*roll,0);
+     pose('Head',-.38*drive-.05,.32*Math.max(0,roll),0);
+     for(const sign of sides){
+       const a=-u+(sign>0?PI:0),beat=sign*sin(u*3);
+       // Scull while treading. Roll one shoulder out for the recovery stroke.
+       arm(sign,-.54+.15*sin(2*a),.45*cos(a),.92,0);
+       arm(sign,1.18+.22*cos(a),a,.29+.85*Math.max(0,sin(a)),.14,drive);
+       leg(sign,.48*(1-drive)+.14*beat,.09+.53*(1-drive)+.11*Math.max(0,-beat),.24-.14*drive,.68);
+     }
+     tilt=0;
    }
    if(choice==='Dive'){
      const steep=clamp((-p.vy-4)/43),wave=sin(5*time);

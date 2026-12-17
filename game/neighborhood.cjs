@@ -98,6 +98,9 @@ module.exports = (replace,after,at,read) => {
    if(x>=12.65&&x<=65&&z>=81&&z<=135)return .16;
    if(abs(x)>1000&&crossLink(x,z))return .11;
    // Match the water-skimming surface used by the existing controller.
+   if(onLiberty(x,z))return .62;
+   if(abs(x-avenueSpine(z))<12)return .108;
+   if(gardenCell(x,z))return .035;
    if(waterAt(x,z))return .02;
    if(z>0&&z<1440&&abs(x)<552){
      const t=z%72;
@@ -109,7 +112,7 @@ module.exports = (replace,after,at,read) => {
    return lot.park?(a<30&&b<31?.09:0):(a<27&&b<29?.14:0)
  }
  `);
- replace(1364,1364,`for(let q of [-212,0,212])rect(q-6,641,12,448,'#838da3');`);
+
  replace(1648,1649,`
  for(let dx of [-212,212]){
    face([dx-8,11,z],[dx+8,11,z],[dx+8,11,Z],[dx-8,11,Z],10,[.182,.184,.211],1,2);
@@ -358,15 +361,15 @@ module.exports = (replace,after,at,read) => {
  replace(1975,2027,`
  const gridTraffic=new Map();
  function avenueX(i){return i?streetX(i):0}
- for(let i=-35;i<=35;i++)for(let j=-34;j<34;j++){
+ for(let i=-35;i<=35;i++)for(let j=-39;j<39;j++){
    let x=avenueX(i),z=j*72,n=avenueX(i+1),block=[];
    let park=abs(x)<212&&z>=-1224&&z<-432;
-   let river=waterAt(x-4,z+36)||waterAt(x+4,z+36),overpass=!x||abs(x)===212;
-   if(!park&&(!river||overpass)){
+   let river=waterAt(x-4,z+36)||waterAt(x+4,z+36),overpass=z>=648&&z<1080&&(!x||abs(x)===212);
+   if(!park&&!gardenCell(x,z+36)&&abs(x-avenueSpine(z+36))>15&&(!river||overpass)){
      block.push({x,z:z+36,axis:0,i,j,span:72,sidewalk:x!==0&&!(overpass&&j>=8&&j<16)})
    }
    let mid=(x+n)*.5,span=crossLink(mid,z);
-   if((span||!waterAt(mid,z+4)&&!waterAt(mid,z-4))&&j!==-34&&!(abs(mid)<212&&z>=-1224&&z<-432)){
+   if((span||!waterAt(mid,z+4)&&!waterAt(mid,z-4))&&j!==-39&&!gardenCell(mid,z)&&abs(mid-avenueSpine(z))>14&&!(abs(mid)<212&&z>=-1224&&z<-432)){
      block.push({x:mid,z,axis:1,i,j,span:n-x,sidewalk:!span})
    }
    if(block.length){
@@ -393,6 +396,25 @@ module.exports = (replace,after,at,read) => {
  }
  const trafficSmall={list:[]},trafficWide={list:[]},trafficLocal={};
  function sideCars(x,z,t,range,fn){
+   // Cars follow the same piecewise diagonal as the pavement. Sample only
+   // the lane slots near the camera or player, with a stable ID per vehicle.
+   if(route&&x>-1060-range&&x<500+range){
+     for(const dir of [-1,1])for(let lane=0;lane<2;lane++){
+       const v=lane?8.4:11.6,gap=lane?45:34;
+       const off=t*dir*v+dir*17+lane*13;
+       const first=Math.ceil((z-range-off)/gap),last=floor((z+range-off)/gap);
+       for(let n=first;n<=last;n++){
+         const Z=n*gap+off;
+         if(!(Z> -2298&&Z< -14||Z>1446&&Z<2802))continue;
+         const X=avenueSpine(Z)+dir*(lane?6.1:2.12);
+         if(abs(x-X)>range)continue;
+         const slope=(avenueSpine(Z+2)-avenueSpine(Z-2))*.25;
+         const id=floor(hashCity(n,dir,lane+18)*100);
+         const key=30000000+4*n+2*lane+(dir+1)/2;
+         fn(X,Z,0,dir,id%3===0?0:1+id%5,v,.106,key,id,slope)
+       }
+     }
+   }
    let cycle=(t+1.5)/20,epoch=floor(cycle),phase=(cycle-epoch)*20;
    let base=route?0:z-localRow(z);
    for(let b of trafficNear(x,z,range)){
@@ -415,6 +437,7 @@ module.exports = (replace,after,at,read) => {
          if(abs(X)>cityBounds.x-6||abs(localZ)>cityBounds.z-6)continue;
          const bridge=localZ>648&&localZ<1080&&(abs(X)<12||abs(abs(X)-212)<8);
          if(!bridge&&waterAt(X,localZ)&&!crossLink(X,localZ))continue;
+         if(route&&(gardenCell(X,localZ)||abs(X-avenueSpine(localZ))<11))continue;
          if(localZ>=-1224&&localZ< -432&&abs(X)<207)continue;
          let id=floor(seedHash*120+row*47)%120;
          if(!main&&id%5===0)continue;
@@ -468,7 +491,7 @@ module.exports = (replace,after,at,read) => {
      const h=route?pavementAt(X,Z):main?.16:0;
      drawOne(X,Z,u<.5?1:-1,b.axis,id,h+.012,2*path/period)
    }
-   if(b.axis||b.j<=-34||waterAt(b.x,b.z-30)||hashCity(b.i,b.j,79)<.36&&!main)return;
+   if(b.axis||b.j<=-39||waterAt(b.x,b.z-30)||hashCity(b.i,b.j,79)<.36&&!main)return;
    // Cross only in the protected half-cycle at the marked crossing.
    let pass=(t+1.5)/20,stage=(pass%1)*20;
    let s=(floor(pass)+b.j+b.i)%2===0?1:-1;
@@ -493,18 +516,19 @@ module.exports = (replace,after,at,read) => {
      if(abs(x)<89&&abs(z)<109)drawCrowd(a,t,b,base,place)
    }
    uf(world,'rotation',0);
-   sideCars(a.x,a.z,t,range,(x,z,axis,s,type,v,level,key,id)=>{
+   sideCars(a.x,a.z,t,range,(x,z,axis,s,type,v,level,key,id,slope)=>{
      let d=(x-a.x)*yaw+(z-a.z)*pitch;
      let gap=Math.hypot(x-a.x,z-a.z,a.y-level);
      if(d< -5||abs((x-a.x)*pitch-(z-a.z)*yaw)>15+d*1.88)return;
      let grade=level>0&&(z>576&&z<648||z>1080&&z<1152)?(z<648?1:-1)*(abs(x)<12?.165:.152):0;
      uf(world,'heading',sin(grade),cos(grade));
      uf(world,'rotation',v>0?t*29:0);
-     place(models[type][gap<24?0:gap<49?1:2],x,z,axis,s,level)
+     place(models[type][gap<24?0:gap<49?1:2],x,z,slope==null?axis:Math.atan(slope)*2/PI,s,level)
    });
    uf(world,'heading',0,1);uf(world,'carPose',0,0,0,0);uf(world,'azimuth',0)
  }
  `);
+ replace(453,453,` if(azimuth!=0.){float a=azimuth*1.57079633;m.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*m.xz;}`);
  replace(2188,2188,`if(!route)for(let car of cars){`);
 
  // Collision and rendering consume the same sampled traffic poses. A low hood,
@@ -530,8 +554,17 @@ module.exports = (replace,after,at,read) => {
      o.key=key;o.rootX=rootX;o.rootZ=rootZ;o.vx=vx;o.vz=vz;o.boat=boat;
      objects[count++]=o
    }
-   sideCars(r.x,r.z,time,14,(x,z,axis,s,type,v,h,key)=>{
+   sideCars(r.x,r.z,time,14,(x,z,axis,s,type,v,h,key,id,slope)=>{
      let [w,l,H]=carShape[type],vx=axis?v*s:0,vz=axis?0:v*s,d=type===2?-.72:-.39;
+     if(slope!=null){
+       const c=1/Math.hypot(slope,1),a=slope*c;
+       // Use overlapping short boxes so the rotated hood follows its lane.
+       for(let j=-1;j<=1;j++){
+         const q=j*l*.63;
+         part(x+a*q,z+c*q,c*w+abs(a)*l*.37,c*l*.37+abs(a)*w,h,h+H*(j?.63:1),key,x,z,slope*vz,vz)
+       }
+       return
+     }
      part(x,z,axis?l:w,axis?w:l,h,h+H*.63,key,x,z,vx,vz);
      let a=l*(type===2?.63:.51);
      part(x+(axis?d*s:0),z+(axis?0:d*s),axis?a:w*.91,axis?w*.91:a,h+.48*H,h+H,key,x,z,vx,vz)

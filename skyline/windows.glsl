@@ -52,6 +52,34 @@
     float on=step(night?.585:gold?.664:.895,room*.74+row*.26);
     vec3 lamp=mix(vec3(1.32,.78,.32),vec3(.74,.95,1.14),step(.72,row));
     float office=.71;
+    if(night){
+      // Lease-sized banks of offices, small suites of apartments and hallways.
+      float tower=hash(vec2(seed,31.1));
+      float district=hash(vec2(seed,17.));
+      float bay=floor(grid.x);
+      float level=floor(grid.y);
+      float suite=hash(vec2(floor((bay+floor(seed*4.))/(glass?5.:2.)),level)+vec2(seed*81.,side*13.));
+      float stack=hash(vec2(bay+side*19.,seed*115.));
+      float floorLight=hash(vec2(level,seed*317.));
+      float tenant=hash(vec2(floor(level/3.),seed*193.));
+      bool business=glass||(style==5.&&tower>.35);
+      float late=step(.86,floorLight);
+      float occ=business?(.46*floorLight+.19*tenant+.27*suite+.08*pane):(.56*suite+.29*pane+.15*stack);
+      float threshold=business?.68-.24*tower:.71-.27*tower;
+      on=step(threshold,occ);
+      if(business&&floorLight<.19)on=0.;
+      if(business&&stack<.075)on*=.14;
+      if(!business&&stack>.95)on=max(on,.58);
+      float temperature=business?.51*district+.32*tenant+.17*suite:.24*district+.58*suite+.18*room;
+      vec3 amber=mix(vec3(1.45,.55,.18),vec3(1.25,.98,.67),smoothstep(.07,.68,temperature));
+      vec3 whiteLight=mix(vec3(1.06,.99,.86),vec3(.48,.8,1.18),smoothstep(.28,.85,temperature));
+      lamp=business?mix(amber,whiteLight,.43+.55*district):mix(amber,whiteLight,step(.78,temperature));
+      lamp*=.54+.42*pane+.38*suite+.25*late;
+      // Spill from lit interiors, muted skyline in unoccupied glazing.
+      windowColor*=.48+.43*stack;
+      windowColor+=vec3(.028,.063,.12)*(.24+.76*fres)*(.4+district);
+      c+=lamp*on*.072;
+    }
     if(ds<230.&&quality>.5){
       vec2 panePos=clamp((uv-.5)/sz,-.999,.999);
       vec2 ray=-vec2(mix(V.x,V.z,side),V.y)/max(.14,abs(dot(N,V)));

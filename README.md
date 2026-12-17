@@ -22,6 +22,12 @@ Try **Ultra** on a desktop or laptop with a dedicated GPU. Switch to **Balanced*
 
 [![Relay leaps above the rooftops with the skyline across the river](docs/rooftops.jpg)](docs/rooftops.jpg)
 
+## Explore New York
+
+Press **Tab** to open the [city map](game/atlas.js). Scroll to zoom, drag to pan, or choose one of 16 landmarks. Try **14 · Liberty Island** at sunset and select **Drop here** for a view back toward Manhattan. At night, follow Broadway through the mix of lit offices and apartment windows.
+
+You can drop straight into the harbor, too. Both heroes tread water automatically. Hold **W** to swim, steer with **A / D** and use **Shift** for speed. Press **Space** to launch out of the water or **E** to catch a swing near shore.
+
 [![Sunset reflected in the glass towers along the avenue](docs/avenue.jpg)](docs/avenue.jpg)
 
 ## Last Signal

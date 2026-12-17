@@ -23,7 +23,7 @@ function flightCamera(dt) {
   const release = elapsed - r.releasedAt;
   const duration = r.flipDuration || .52;
   const phase = release / duration;
-  const airborne = !rope && !ground && !r.zip && !r.diving && !r.wall && !r.wings;
+  const airborne = !r.water && !rope && !ground && !r.zip && !r.diving && !r.wall && !r.wings;
   const trick = airborne && r.flipDuration && !reduced
     ? sweepEase(phase, 0, .34) * (1 - sweepEase(phase, .51, 1)) : 0;
   const power = trick * r.releasePower * room;
@@ -50,6 +50,8 @@ function flightCamera(dt) {
   pitch = mix(pitch, -.35, r.wall);
   pitch = reduced ? mix(.2, pitch, .51) : mix(pitch - .19 * power * freedom, .08, opening);
 
+  if (r.water) pitch = .255;
+  view.immersion=mix(view.immersion||0,r.water?1:0,1-Math.exp(-dt*10));
   const shoulder = .26 * swingSide + .62 * power * r.releaseSide;
   const skew = lean * .095 + clamp(p.vx * .004, -.09, .09) + shoulder * freedom;
   const orbit = mix(skew, view.launchYaw + .39 * sin(PI * launch), opening);
@@ -60,7 +62,7 @@ function flightCamera(dt) {
     r.look ? 17 : r.wall > .18 ? 12 : 6.35, dt);
   const bank = -.138 * lean - clamp(r.rate * .027, -.07, .07)
     + .066 * swingSide + .105 * power * r.releaseSide - .09 * sin(PI * opening);
-  a.roll = settleView(view, 'roll', reduced ? 0 : bank, 7.6, dt);
+  a.roll = settleView(view, 'roll', reduced ? 0 : bank*(1-.86*view.immersion), 7.6, dt);
 
   // Preserve the original gameplay lens and follow distance.
   const impact = 1 - sweepEase(elapsed - (r.caught ?? -10), .02, .62);
@@ -69,7 +71,7 @@ function flightCamera(dt) {
   const lens = .942-.134*speed-(r.zip?.038:0)-.042*impact+.055*toss;
   a.f = settleView(view,'f',reduced?.889:lens,10.4,dt);
   const cruise = 4.47+clamp((p.v-5)/44)*.57+speed*.61+alt*.42+.46*r.wings;
-  const radius = ground ? (r.perched?3.85:4.75) : cruise-(reduced?0:.64*toss+.57*outset);
+  const radius = r.water ? 3.8 : ground ? (r.perched?3.85:4.75) : cruise-(reduced?0:.64*toss+.57*outset);
   const aspectScale = clamp(.76*h/w,1,1.67);
   a.dist = settleView(view,'dist',radius*aspectScale,9.3,dt);
   const targetLead = clamp(p.vx * .029 - lean * .35, -.43, .43) * (reduced ? .4 : 1);
@@ -79,7 +81,7 @@ function flightCamera(dt) {
   const behind = -a.dist * cos(tilt);
   a.x = behind * sin(a.yaw) - a.lead * cos(a.yaw);
   a.z = p.z + behind * cos(a.yaw) + a.lead * sin(a.yaw);
-  a.y = p.y + sin(tilt) * a.dist;
+  a.y = p.y + sin(tilt) * a.dist - .69*view.immersion;
   if (p.clearance < 4) a.y = Math.max(a.y, p.y + .22 - .24 * p.clearance);
   avoidCamera(a, dt);
 }

@@ -164,7 +164,7 @@ module.exports=(replace,after,read,at)=>{
  float wall=floor(fract(st.z)*16.+.5);
  vec2 outward=wall==1.?vec2(0.,-1.):wall==2.?vec2(1.,0.):wall==3.?vec2(0.,1.):vec2(-1.,0.);`);
  after(487,`
- if(dusk&&k<4.)map+=outward*(openCity>.5?3.25/4912.:2.85/1440.);`);
+ if(dusk&&k<4.)map+=outward*(openCity>.5?3.25/5616.:2.85/1440.);`);
  after(520,`
  if(dusk)c=eveningFacade(k,wp,d,view,outward,sun,c);
  else{`);

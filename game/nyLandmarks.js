@@ -2,6 +2,7 @@ const nyViews=[];
 function bakeLandmarks(){
  function place(x,z,r,fn){nyViews.push({x,z,r,...prefab(fn)})}
  queensLine(place);
+ drawAvenues(place);
  // Limestone terrace, a bronze fountain and twin rows of park benches.
  place(0,-635,85,()=>{
    const z=-655,rock=[.65,.55,.433],verdigris=[.15,.31,.284];

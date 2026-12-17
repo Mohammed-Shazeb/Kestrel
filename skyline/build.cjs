@@ -34,6 +34,26 @@ swap('observeFrame(real);',`observeFrame(real);
  if($('skyTour').hidden!==tourDisabled)$('skyTour').hidden=tourDisabled;
  `);
 swap('</body>',read('tour.html')+'</body>');
+swap('uniform float openCity;', 'uniform float openCity;uniform vec4 swimmer;uniform vec4 currentFlow;');
+swap("uf(world,'detail',tier);",`uf(world,'detail',tier);
+if(route?.water){
+ uf(world,'swimmer',route.x,route.z,elapsed-route.splashAt,route.swimSpeed);
+ uf(world,'currentFlow',sin(route.theta),cos(route.theta),route.stroke,1);
+}else uf(world,'currentFlow',0,0,0,0);`);
+swap('if(k==48.){',`if(k==12. && currentFlow.w>.5){
+ vec2 delta=wp.xz-swimmer.xy;
+ float r=length(delta),age=swimmer.z,drive=swimmer.w;
+ float aft=-dot(delta,currentFlow.xy);
+ float across=dot(delta,vec2(currentFlow.y,-currentFlow.x));
+ float noise=sin(wp.x*19.+wp.z*7.+clock*4.)*sin(wp.z*22.-clock*3.);
+ float crest=abs(across)-.26-max(0.,aft)*.31+.064*noise;
+ float wake=exp(-abs(crest)*9.)*smoothstep(-.6,.4,aft)*(1.-smoothstep(.7,4.2,aft))*drive;
+ float impact=exp(-abs(r-age*2.4-.25)*8.)*(1.-smoothstep(.06,1.4,age));
+ float ripple=pow(.5+.5*cos(17.*r-6.*clock+noise),5.)*(1.-smoothstep(.26,1.63,r));
+ float foam=clamp((wake+.84*impact+.42*ripple)*(.72+.28*noise),0.,1.);
+ c=mix(c,night?vec3(.46,.68,.87):vec3(.78,.94,1.),foam);
+}
+if(k==48.){`);
 require('./depth.cjs')(swap,section,read);
 for(let m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(m[1]);
 fs.writeFileSync(path.join(root,'Kestrel-Skyline.html'),html);console.log('Built Skyline',html.length);

@@ -72,7 +72,7 @@ function loop(now){
    }
    if(now-lastHud>90){
      lastHud=now;
-     let stateLabel=route?(route.carried?'RIDING':route.water?'WATER':route.zip?'ZIP':route.perched?'PERCH':route.wall>.4?'CLIMB':ground?(p.v<.33?'IDLE':'RUN'):rope?'SWING':route.diving?'DIVE':route.wings>.25?'GLIDE':'AIR'):'';
+     let stateLabel=route?(route.carried?'RIDING':route.water?'SWIM':route.zip?'ZIP':route.perched?'PERCH':route.wall>.4?'CLIMB':ground?(p.v<.33?'IDLE':'RUN'):rope?'SWING':route.diving?'DIVE':route.wings>.25?'GLIDE':'AIR'):'';
      $('readout').innerHTML='<b>'+Math.round(Math.hypot(p.v,p.vy)*3.6)+'</b> KM/H <small>'+stateLabel+' &nbsp; '+floor(p.z)+' M'+(chain?' &nbsp; ×'+chain:'')+'</small>';
      $('tip').hidden=tipTimer<=0;
      if(!watching&&p.z>best+50){best=floor(p.z);try{localStorage.setItem('kestrelBest',best)}catch{}}

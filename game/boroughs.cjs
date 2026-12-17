@@ -1,19 +1,37 @@
 // The core (16 by 20 blocks) and its original three suspension spans stay
 // fixed. Outside it, use the same shoreline for geometry, traffic and chart.
 module.exports=(replace,after,read,at)=>{
- replace(1038,1038,at(1038).replace('{x:1640,z:1656}','{x:2456,z:2448,span:4912}'));
+ replace(1038,1038,at(1038).replace('{x:1640,z:1656}','{x:2456,z:2808,span:5616,offshore:180,chartSpan:6080}'));
+ after(1059,read('harbor.js'));
  after(1059,`
  function riverBank(z,side){
-   const reach=Math.floor((z+144)/288);
-   if(side<0)return 1504-68*Math.min(5,Math.max(0,Math.abs(reach+1)-1));
-   return 1504-68*Math.min(6,Math.max(0,Math.abs(reach+2)-2))
+   const row=floor(z/72);
+   if(side<0){
+     if(row>=3)return 8+68*Math.max(10,21-Math.floor((row-2)*1.17));
+     return 1504-68*Math.min(14,Math.max(0,Math.floor((-row-11)*.54)))
+   }
+   if(row>=0)return 8+68*Math.max(8,22-Math.floor(row*1.35));
+   return 1504-68*Math.min(13,Math.max(0,Math.floor((-row-4)*.38)))
  }
+ function beyondShore(x,z){return abs(x)>cityBounds.x||abs(z)>cityBounds.z}
  function waterAt(x,z){
+   if(beyondShore(x,z))return true;
    const a=abs(x),bank=riverBank(z,Math.sign(x));
-   if((x>0||z<936)&&a>bank&&a<bank+204)return true;
-   if(x< -1368||x>1368)return false;
-   const radius=a<552?216:a<756?144:72;
-   return abs(z-864)<radius
+   // Match each quay to its 68 × 72 m cell. Keep a full shipping channel
+   // across the original three bridges and the same abutments at road links.
+   if(a<552&&z>=0&&z<1440)return z>=648&&z<1080;
+   const j=floor(z/72),i=floor((a-8)/68);
+   if(x>0&&j>=9){
+     const brooklyn=[8,8,8,8,8,8,9,10,11,10,9,9,8,7,7,6,6,7,8,8,7,6,7,8,8,9,10,10,9,8];
+     const jersey=[24,24,25,26,26,27,27,27,26,25,24,24,25,25,26,26,27,28,29,29,28,28,29,30,30,31,32,32,33,34];
+     return i>=brooklyn[j-9]&&i<jersey[j-9]
+   }
+   if(x<0&&j>=9){
+     if(j>=15)return false;
+     return i>=8&&i<[11,14,16,17,16,11][j-9]
+   }
+   const width=x>0&&j>=0?Math.max(3,24-(bank-8)/68):x<0&&j>=3?Math.max(3,24-(bank-8)/68):3;
+   return a>bank&&a<bank+68*width
  }
  // Curb-to-curb links across the narrows. The supports double as available
  // web anchors. Keep the pedestrian way and traffic lanes completely open.
@@ -57,9 +75,9 @@ module.exports=(replace,after,read,at)=>{
    }
  }
  `);
- replace(1073,1073,' for(let i=-36;i<36;i++)for(let j=-34;j<34;j++){');
+ replace(1073,1073,' for(let i=-36;i<36;i++)for(let j=-39;j<39;j++){');
  replace(1076,1078,`
- const sx=floor((i+36)/4)*4-36,sz=floor((j+34)/3)*3-34;
+ const sx=floor((i+36)/4)*4-36,sz=floor((j+39)/3)*3-39;
  let id=cellId(sx,sz);
  if(!map.has(id))map.set(id,{x:(sx+2)*68,z:(sz+1.5)*72,cells:[]});
  let part=map.get(id),rand=n=>hashCity(i,j,n),river=waterAt(x,z),coast=false;
@@ -75,11 +93,12 @@ module.exports=(replace,after,read,at)=>{
    kind=glass?2+floor(rand(3)*2):floor(rand(2)*2)
  }
  `);
+ replace(1079,1079,at(1079).replace("rand(56)<.04","(rand(56)<.032||cityGreen(x,z)||reservedAvenue(x,z))"));
  replace(1117,1117,`if(onPier(x,z,j))box(x-34,0,z-8,x+34,.46,z+8,16,steel,11,wood);`);
  after(1059,`
  function onPier(x,z,j){
    const bank=riverBank(z,Math.sign(x));
-   return abs(x)===bank+34&&j%4===0&&(x>0||z<792)&&!crossLink(x,z)
+   return abs(x)===bank+34&&j%4===0&&(x>0?z<648:z<690)&&!crossLink(x,z)
  }
  `);
  // Make the far side of a river readable before reaching the water.
@@ -104,7 +123,7 @@ module.exports=(replace,after,read,at)=>{
  let model=part[key]||part.near||part.far||blockProxy(part);
  if(model.n)draw(model.b,model.n,0)
  `);
- after(1174,'pumpCity();');
+ after(1174,'pumpCity();if(Math.hypot(a.x-libertyX,a.z-libertyZ)<920)draw(harborMesh.b,harborMesh.n,0);');
  after(685,`
  if(k==72.){
    vec2 window=fract(vec2((wp.x+wp.z)/4.,wp.y/4.));
@@ -130,12 +149,12 @@ module.exports=(replace,after,read,at)=>{
    c=mix(c,farTone,band);
  }`);
  after(1174,' for(const span of spans)if(abs(a.x-span.x)<range+110&&abs(a.z-span.z)<range)draw(span.b,span.n,0);');
- after(1702,'buildLinks();');
+ after(1702,'buildLinks();buildHarbor();');
  replace(1722,1722,`
- sea(-3600,2448,3600,3600);sea(-3600,-3600,3600,-2448);
- sea(-3600,-2448,-2456,2448);sea(2456,-2448,3600,2448)
+ sea(-3800,2808,3800,3800);sea(-3800,-3800,3800,-2808);
+ sea(-3800,-2808,-2456,2808);sea(2456,-2808,3800,2808)
  `);
- replace(487,487,at(487).replace('3312.','4912.'));
+ replace(487,487,at(487).replace('3312.','5616.'));
  replace(1705,1705,at(1705).replace('3312','cityBounds.span'));
  replace(1716,1716,at(1716).replace('h-1.44','h-2.13'));
 };

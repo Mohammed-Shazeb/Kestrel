@@ -22,21 +22,25 @@ module.exports=(replace,after,read,at)=>{
   [-179,1188,'DUMBO','Brooklyn'],[1015,-21,'Hudson Yards','West Side'],
   [0,0,'Launch deck','Midtown'],[-1912,-1305,'Elevated train','Queens'],
   [0,-978,'Bow Bridge','Central Park'],[348,-1590,'Harlem','Uptown'],
-  [-892,1082,'Brick lofts','Brooklyn Navy Yard']
+  [-892,1082,'Brick lofts','Brooklyn Navy Yard'],[1164,1820,'Liberty Island','New York Harbor'],[-620,2460,'Prospect Park','Brooklyn'],[353,-2540,'Fort Tryon','Inwood']
  ];
  function setLandmark(id,x,z){cityPlaces[id][0]=x;cityPlaces[id][1]=z}
  `);
 
  // An unbroken Central Park. Use one seeded tree list for both the physics
  // grid and both levels of detail. Keep lake and walking trails open.
- after(1080,"if(park)type='greenway';");
+ after(1080,"if(!river&&(park||gardenCell(x,z)||reservedAvenue(x,z)))type='greenway';");
  after(1081,`
  if(type==='greenway'){
    obj.trees=[];
    for(let a=0;a<22;a++){
      const tx=x+rand(a+40)*62-31,tz=z+rand(a+90)*66-33,h=4.8+rand(a+145)*8;
      const u=Math.hypot(tx/118,(tz+859)/170);
-     if(u<1.17||abs(tx)<10||Math.hypot(tx,tz+655)<21||abs(abs(tx)-166)<7||abs(tz+660)<6||abs(tz+1071)<7)continue;
+     if(gardenCell(x,z)){
+       const a=z>0?(tx+620)/196:(tx-353)/123,b=z>0?(tz-2460)/290:(tz+2540)/193;
+       if(Math.hypot((a-.26)*3.65,(b-.18)*3.27)<1.18||abs(Math.hypot(a,b)-.78)<.047||abs(a*150+19*sin(b*5))<6)continue;
+     }
+     if(abs(tx-avenueSpine(tz))<15||u<1.17||abs(tx)<10||Math.hypot(tx,tz+655)<21||abs(abs(tx)-166)<7||abs(tz+660)<6||abs(tz+1071)<7)continue;
      obj.trees.push([tx,tz,h,rand(a+182)]);
      streetProp(tx,tz,.21,.21,h*.72)
    }
@@ -46,9 +50,10 @@ module.exports=(replace,after,read,at)=>{
  if(type==='greenway'){
     face([X,.035,z-36],[U,.035,z-36],[U,.035,z+36],[X,.035,z+36],67,white);
     for(const [u,v,h,b] of obj.trees){
-      const leaf=b<.16?[.81,.328,.083]:b<.32?[.47,.202,.113]:[.18+.17*b,.37+.12*b,.16];
+      const leaf=b<.055?[.64,.262,.058]:b<.13?[.44,.16,.076]:[.09+.12*b,.235+.128*b,.115];
       if(rich)cylinder(u,0,v,.207,h*.72,wood,5,.13);
-      canopy(u,h*.71,v,h*.379,leaf,rich?4:2);
+      canopy(u,h*.71,v,h*(.32+.14*b),leaf,rich?4:2);
+      if(rich&&b>.35)canopy(u+h*.17,h*.57,v-h*.18,h*.274,leaf,3);
     }
     return
  }
@@ -61,6 +66,13 @@ module.exports=(replace,after,read,at)=>{
    float lake=length(v)+.064*sin(p.y*.043)+.038*sin(.057*p.x);
    float walks=min(abs(abs(p.x)-166.-2.*sin(.025*p.y)),min(abs(p.y+660.),abs(p.y+1071.)));
    walks=min(walks,max(abs(p.x),140.-abs(p.y+859.)));
+   if(p.y>1440.||p.y< -2304.){
+     vec2 pt=p.y>0.?vec2((p.x+620.)/196.,(p.y-2460.)/290.):vec2((p.x-353.)/123.,(p.y+2540.)/193.);
+     walks=min(abs(length(pt)-.78)*148.,abs(pt.x*150.+19.*sin(pt.y*5.)));
+     lake=length((pt-vec2(.26,.18))*vec2(3.65,3.27))+.085*dash;
+   }else if(abs(p.x)>212.||p.y> -432.||p.y< -1224.){
+     lake=3.;walks=100.;
+   }
    float path=1.-smoothstep(2.4,3.,min(walks,abs(lake-1.09)*118.));
    c=mix(vec3(.16,.35,.205)+.024*dash,vec3(.67,.51,.36),path);
    // Keep the broken reflections wide enough to read from a moving camera.
@@ -288,7 +300,7 @@ module.exports=(replace,after,read,at)=>{
 
  replace(254,254,`
  <div id="cityChart" hidden><div class="citySheet">
-   <div class="chartTop"><span>NEW YORK &nbsp; / &nbsp; FREE FLIGHT</span><button id="closeChart">Back to flight</button></div>
+   <div class="chartTop"><span>NEW YORK</span><div class="nyTools"><button id="zoomOutNY" aria-label="Zoom out">−</button><button id="fitNY">Fit</button><button id="zoomInNY" aria-label="Zoom in">+</button></div><button id="closeChart">Back to flight</button></div>
    <canvas id="atlasCity" width="1000" height="1000" aria-label="New York. North up. Select a landmark or mark any location."></canvas>
    <div id="places" aria-label="Landmarks"></div>
    <div class="chartBottom"><span id="pinText" aria-live="polite"></span><div><button id="unset">Clear</button><button id="drop">Drop here ↗</button></div></div>
@@ -302,6 +314,15 @@ module.exports=(replace,after,read,at)=>{
     grid-template-areas:"title title" "map places" "foot foot";gap:12px 16px;
  }
  #cityChart .chartTop{grid-area:title}
+ @media(min-width:691px) and (orientation:landscape){
+   #cityChart #places button{padding:3px 9px;font-size:clamp(12px,1.7vh,16px)}
+   #cityChart #places{grid-template-rows:repeat(16,minmax(29px,1fr))}
+ }
+ #cityChart .nyTools{display:flex;gap:4px}
+ #cityChart .nyTools button{padding:5px 12px;font-size:15px}
+ #atlasCity{touch-action:none;cursor:crosshair}
+ #atlasCity:active{cursor:grabbing}
+ @media(max-width:480px){#cityChart .nyTools button{padding:4px 7px}#cityChart .chartTop{letter-spacing:0;gap:3px}}
  #cityChart .chartBottom{grid-area:foot}
  #cityChart #places{grid-area:places;display:grid;gap:4px;max-height:var(--chartSize);overflow:auto;scrollbar-width:thin}
  #cityChart #places button{
@@ -346,45 +367,18 @@ module.exports=(replace,after,read,at)=>{
    #cityChart #places small{display:none}
  }
  `);
- replace(1357,1358,`
- const l=chartLayer=document.createElement('canvas');l.width=l.height=2456;
- const g=l.getContext('2d');g.translate(1228,1228);g.scale(.5,-.5);`);
- replace(1360,1363,`
- rect(-2456,-2456,4912,4912,'#0c3e5b');
- for(let i=-36;i<36;i++)for(let j=-34;j<34;j++){
-   const x=avenueX(i),n=avenueX(i+1),z=j*72;
-   if(waterAt((x+n)*.5,z+36))continue;
-   rect(x,z,n-x,72,'#26324b');
-   rect(x,z,n-x,j%4===0?8:4,j%4===0?'#8994a6':'#556582');
-   rect(x,z,i%5===0?7:4,72,i%5===0?'#93a1b2':'#566989');
- }
- for(const {x,z} of spans)rect(x-102,z-7,204,14,'#f3b05f');
- for(let cell of sectors)for(let o of cell.cells){
-    if(o.type==='park')rect(o.x-30,o.z-30,60,60,'#327167');
-    if(o.type==='water'&&onPier(o.x,o.z,o.j))rect(o.x-34,o.z-8,68,16,'#8498b0')
- }
- `);
- replace(1365,1369,`
- rect(-8,-2448,16,4896,'#ffbe69');
- rect(-212,-1224,424,792,'#245b50');
- for(let x of [-166,166])rect(x-3,-1224,6,792,'#609276');
- for(let z of [-660,-1071])rect(-212,z-3,424,6,'#609276');
- g.beginPath();
- for(let k=0;k<96;k++){
-   let theta=k*PI/48,x=118*cos(theta),z=170*sin(theta);
-   let r=1-.064*sin((z-859)*.043)-.038*sin(.057*x);
-   g.lineTo(r*x,r*z-859)
- }
- g.closePath();g.fillStyle='#0c3e5b';g.fill();g.lineWidth=6;g.strokeStyle='#7db096';g.stroke();
- for(let b of plots)rect(b.x-b.w,b.z-b.d,b.w*2,b.d*2,b.h>138?'#7a809f':b.h>69?'#53627f':'#384962');
- for(let a of [-212,0,212])for(let z of [720,936])rect(a-14,z-6,28,12,'#b2b5c0');
- for(let s of [-1,1])for(let j=1;j<7;j++)if(abs(j*65-212)>=25){
-   rect(s*j*65,648,15,31,'#897992');rect(s*j*65,1049,15,31,'#897992')
- }
- `);
+ after(1354,read('atlas.js'));
+ replace(1357,1370,'return chartLayer=chartSurface()');
  replace(1373,1375,`
  if(crossLink(x,z))return x>0?'Hudson crossing':z<0?'Queensboro Bridge':'Midtown crossing';
  if(z>=648&&z<=1080&&abs(x)<16)return 'Brooklyn Bridge';
+ if(beyondShore(x,z))return 'Open water';
+ if(abs(x-avenueSpine(z))<12)return z>0?'Flatbush Avenue':'Broadway';
+ if(onLiberty(x,z))return 'Liberty Island';
+ if(waterAt(x,z)&&x>0&&z>1050)return 'New York Harbor';
+ if(gardenCell(x,z))return z>0?'Prospect Park':'Fort Tryon';
+ if(z<-2380&&abs(x)<552)return 'Inwood';
+ if(z<-2110&&x< -950)return 'The Bronx';
  if(waterAt(x,z))return x>riverBank(z,1)?'Hudson River':'East River';
  if(x>riverBank(z,1)+204)return z< -750?'Weehawken':z<350?'Hoboken':'Jersey City';
  if(x< -riverBank(z,-1)-204&&z<936)return z< -780?'Astoria':z<420?'Long Island City':'Greenpoint';
@@ -395,12 +389,12 @@ module.exports=(replace,after,read,at)=>{
  return nearest[2]
  `);
  // Compass and full map share one basis. Keep the small radar heading up.
- replace(1379,1379,at(1379).replace('K/1656:K/216','K/2456:K/(196+Math.min(104,p.v*1.48))'));
+ replace(1379,1379,at(1379).replace('K/1656:K/216','K*2*nyAtlas.zoom/cityBounds.chartSpan:K/(196+Math.min(104,p.v*1.48))'));
  replace(1380,1389,`
  c.save();c.fillStyle='#0c3e5b';c.fillRect(0,0,2*K,2*K);c.translate(K,K);
  c.rotate(full?PI:-r.theta);
- let X=full?0:r.x,Z=full?0:r.z;
- c.drawImage(initChart(),(-2456-X)*scale,(-2456+Z)*scale,4912*scale,4912*scale);
+ let X=full?nyAtlas.x:r.x,Z=full?nyAtlas.z:r.z;
+ c.drawImage(initChart(),(-2808-X)*scale,(-2808+Z)*scale,5616*scale,5616*scale);
  if(!full){
    for(let [x,z] of cityPlaces){
      const u=(x-X)*scale,v=(Z-z)*scale;
@@ -417,82 +411,11 @@ module.exports=(replace,after,read,at)=>{
    c.strokeStyle='#112034';c.lineWidth=4;c.strokeText('N',0,6);c.fillText('N',0,6);c.restore()
  }
  `);
- after(1397,`
- if(full){
-   c.save();c.translate(K,K);
-   c.textAlign='center';c.lineJoin='round';c.strokeStyle='#120e25';c.lineWidth=7;
-   function text(s,x,z,color='#f2e9f8',size=22){
-     c.fillStyle=color;c.font='bold '+size+'px Arial';
-     c.strokeText(s,-x*scale,z*scale);c.fillText(s,-x*scale,z*scale)
-   }
-   text('WASHINGTON HEIGHTS',0,-2150,'#ffdfb0',25);
-   text('HARLEM',0,-1510);
-   text('UPPER WEST SIDE',841,-934);
-   text('UPPER EAST SIDE',-871,-934);
-   text('CENTRAL PARK',0,-1100,'#97ffd3',19);
-   text('HELL’S KITCHEN',794,-500);
-   text('MIDTOWN',-24,-351,'#ffdfb0',24);
-   text('MIDTOWN EAST',-866,-356);
-   text('CHELSEA',941,260);
-   text('EAST VILLAGE',-985,316);
-   text('EAST   RIVER',-923,874,'#a5daf5');
-   text('LOWER MANHATTAN',1112,524,'#ffdfb0',19);
-   text('BROOKLYN HEIGHTS',907,1310,'#f2e9f8',18);
-   text('NAVY YARD',-1042,1324);
-   text('BROOKLYN',-86,1670,'#ffdfb0',26);
-   text('WILLIAMSBURG',-1890,1030,'#f2e9f8',19);
-   text('ASTORIA',-2005,-1340);
-   text('QUEENS',-2020,-615,'#ffdfb0',26);
-   text('LONG ISLAND CITY',-1990,-146,'#f2e9f8',18);
-   text('HOBOKEN',2045,-444);
-   text('JERSEY CITY',1935,1210);
-   text('FORT GREENE',-770,2140);
-   text('BED-STUY',-1830,2030);
-   c.save();c.rotate(-PI/2);text('HUDSON  RIVER',-486,-1606,'#a5daf5',18);c.restore();
-   c.fillStyle='#ffdfb0';c.beginPath();c.moveTo(450,-423);c.lineTo(462,-380);c.lineTo(450,-388);c.lineTo(438,-380);c.fill();
-   c.font='900 26px Arial';c.fillText('N',450,-434);
-   for(let i=0;i<cityPlaces.length;i++){
-     let [dx,dy]=cityPlaces[i],x=-dx*scale,y=dy*scale,[u,v]=nyPoint(i,scale);
-     let active=pin?.place===i;
-     c.lineWidth=4;c.strokeStyle=active?'#fff8d6':'#ffcf70';c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke();
-     c.fillStyle='#ffe8ac';c.beginPath();c.arc(x,y,4,0,2*PI);c.fill();
-     c.fillStyle=active?'#ff5077':'#ffcb63';
-     c.lineWidth=4;c.strokeStyle=active?'#fff6ca':'#251c38';c.beginPath();c.arc(u,v,active?24:20,0,2*PI);c.fill();c.stroke();
-     c.font=i>=9?'900 22px Arial':'900 26px Arial';c.fillStyle=active?'#fff':'#15152a';c.fillText(i+1,u,v+(i>=9?7:9));
-     $('places').children[i].setAttribute('aria-pressed',String(active))
-   }
-   c.restore()
- }
- `);
+ after(1397,'if(full)atlasLabels(c,K,scale);');
  replace(1399,1399,`
  $('pinText').textContent=pin?(pin.place!=null?cityPlaces[pin.place][2]:zoneName(pin.x,pin.z))+'   /   '+Math.round(Math.hypot(pin.x-r.x,pin.z-r.z))+' m':'Choose a landmark or mark the map';
  `);
- replace(1415,1419,`
- function nyPoint(i,scale){
-   const delta=[[64,-29],[-64,-16],[56,31],[-48,24],[35,2],[0,0],[47,-2],[0,0],[-34,-17],[15,43],[-39,5],[-12,-25],[0,0]][i];
-   return [delta[0]-cityPlaces[i][0]*scale,delta[1]+cityPlaces[i][1]*scale]
- }
- function nyChoose(i){
-   let [x,z]=cityPlaces[i];pin={x,z,place:i};paintChart(true)
- }
- for(const [i,[x,z,title,b]] of cityPlaces.entries()){
-   const key=document.createElement('button');
-   key.innerHTML='<b>'+(i+1)+'</b><span>'+title+'<small>'+b+'</small></span>';
-   key.onclick=()=>nyChoose(i);$('places').appendChild(key)
- }
- $('atlasCity').onpointerdown=e=>{
-   const el=e.currentTarget,b=el.getBoundingClientRect();
-   let x=((e.clientX-b.left)/b.width-.5)*el.width,z=((e.clientY-b.top)/b.height-.5)*el.height;
-   let d=25,choice=-1;
-   for(let i=0;i<cityPlaces.length;i++){
-     const [u,v]=nyPoint(i,el.width/cityBounds.span),t=Math.hypot(u-x,v-z);
-     if(t<d){choice=i;d=t}
-   }
-   if(choice>=0){nyChoose(choice);return}
-   pin={x:clamp(-x/el.width*cityBounds.span,-2440,2440),z:clamp(z/el.height*cityBounds.span,-2432,2432)};
-   paintChart(true)
- };
- `);
+ replace(1415,1419,read('atlasInput.js'));
  after(4132,`
  if(mapOpen&&/^Digit[1-9]$/.test(k)){e.preventDefault();nyChoose(+k.slice(-1)-1);return}
  if(mapOpen&&k==='Enter'&&pin){e.preventDefault();doDrop(pin.x,pin.z);return}`);
