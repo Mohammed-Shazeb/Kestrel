@@ -35,6 +35,7 @@ module.exports=(replace,after,read,at)=>{
    obj.trees=[];
    for(let a=0;a<22;a++){
      const tx=x+rand(a+40)*62-31,tz=z+rand(a+90)*66-33,h=4.8+rand(a+145)*8;
+     if(reservedAvenue(x,z)&&(abs(tx-x)>26.7||abs(tz-z)>28.8))continue;
      const u=Math.hypot(tx/118,(tz+859)/170);
      if(gardenCell(x,z)){
        const a=z>0?(tx+620)/196:(tx-353)/123,b=z>0?(tz-2460)/290:(tz+2540)/193;
@@ -48,7 +49,11 @@ module.exports=(replace,after,read,at)=>{
  `);
  after(1120,`
  if(type==='greenway'){
-    face([X,.035,z-36],[U,.035,z-36],[U,.035,z+36],[X,.035,z+36],67,white);
+    // Leave the two curb strips open where Broadway cuts through a block.
+    // Preserve continuous grass and paths across adjoining park parcels.
+    const verge=reservedAvenue(x,z)&&!gardenCell(x,z)&&!(abs(x)<212&&z>=-1224&&z< -432);
+    const inset=verge?5.14:0,west=X+inset,east=U-inset,near=z-36+inset,far=z+36-inset;
+    face([west,.035,near],[east,.035,near],[east,.035,far],[west,.035,far],67,white);
     for(const [u,v,h,b] of obj.trees){
       const leaf=b<.055?[.64,.262,.058]:b<.13?[.44,.16,.076]:[.09+.12*b,.235+.128*b,.115];
       if(rich)cylinder(u,0,v,.207,h*.72,wood,5,.13);
@@ -174,6 +179,7 @@ module.exports=(replace,after,read,at)=>{
  // A tiny self-contained signage atlas. Screen headings and show posters are
  // authored here, so the graphics continue to work from an offline file.
  after(478,'uniform sampler2D cityPrints;');
+ after(478,read('streetInk.glsl'));
  after(757,`
  let nyPrints;
  function nyScreens(){
@@ -247,6 +253,7 @@ module.exports=(replace,after,read,at)=>{
      fill([dark,'#ed1844','#1c2338','#fe9430'][j]);
      g.scale(1,3.5);txt(s,128,39,40,j===3?dark:paper,'900',232)
    }));
+   streetLettering(g);
    g.drawImage(shopArt,0,1024,2048,1024);
    const t=tex(art);gl.generateMipmap(gl.TEXTURE_2D);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);

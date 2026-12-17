@@ -6,7 +6,7 @@ module.exports=(replace,after,read,at)=>{
  replace(229,229,'<button id="sunset"><svg viewBox="0 0 24 24"><path d="M2 17h20M5 21h14M6 14a6 6 0 0 1 12 0M12 2v3M3 6l2 2M21 6l-2 2"/></svg>Sunset</button></div>');
  replace(231,231,`<div class="picks" id="runners"><button id="hawk"><svg viewBox="0 0 28 28"><path fill="#e62a43" d="M4 12Q4 1 14 1T24 12Q24 23 14 27Q4 23 4 12Z"/><path fill="white" stroke="#170f26" stroke-width="1.6" d="M5 9Q6 21 13 16L5 9M23 9Q22 21 15 16L23 9"/></svg>Relay</button><button id="iris"><svg viewBox="0 0 28 28"><path fill="#f8f8ff" stroke="#cd247d" d="M2 24Q2 3 14 1Q26 3 26 24L18 22L14 26L10 22Z"/><path fill="#abfcff" stroke="#cb0860" stroke-width="1.35" d="M6 10Q6 20 13 16Q10 10 6 10M22 10Q22 20 15 16Q18 10 22 10"/></svg>Prism</button></div>`);
  replace(236,237,`<div id="help"><div id="keys"><span id="keyhelp"></span><kbd>W</kbd> Run &nbsp; <kbd>A</kbd> <kbd>D</kbd> Steer &nbsp; <kbd>S</kbd> Brake<br><kbd>E</kbd> Swing &nbsp; <kbd>G</kbd> Glide &nbsp; <kbd>Q</kbd> Dive &nbsp; <kbd>X</kbd> Zip<br><kbd>Space</kbd> Jump / pull up &nbsp; <kbd>Shift</kbd> Boost<br><kbd>Tab</kbd> Map &nbsp; <kbd>O</kbd> Settings &nbsp; <kbd>Esc</kbd> Pause</div>
- <div id="mhelp">Drag to steer. Hold Swing to catch a line.<br>Release to glide. Jump to pull up.</div></div></div>`);
+ <div id="padHelp"></div><div id="mhelp">Drag to steer. Hold Swing to catch a line.<br>Hold Jump during a swing for extra height.</div></div></div>`);
  line(247,'<div id="mobile" hidden>','<div id="mobile" hidden><button id="movePad" class="touch extraTouch">RUN</button><button id="dashPad" class="touch extraTouch">BOOST</button><button id="wingPad" class="touch extraTouch">GLIDE</button>');
  line(245,'width="190" height="190"','width="256" height="256" aria-label="Nearby streets and landmarks"');
  after(249,`<button id="settings" title="Flight settings (O)" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg></button>`);
@@ -88,7 +88,7 @@ module.exports=(replace,after,read,at)=>{
  }
  upload(a,p.x,p.y,p.z,false)
  }`);
- after(2920,read('runtime.js')+'\n'+read('sim.js'));
+ after(2920,read('gamepad.js')+'\n'+read('runtime.js')+'\n'+read('sim.js'));
  after(2922,'if(!init){meter.auto=false;meter.load=meter.fast=meter.slow=0}');
  after(2926,'markQuality();');
  replace(249,249,at(249).replace('</div>','<button id="presetAuto">Auto<small>Adjust to sustained frame load</small></button></div>'));
@@ -122,7 +122,9 @@ module.exports=(replace,after,read,at)=>{
  `);
  line(3784,"'RISE'","'JUMP'");
  after(3784,"$('brake').textContent='BRAKE';$('openChart').textContent=small()?'City map':'City map · Tab';");
- replace(3796,3796,at(3796).replace('ping(240,88,.48);','').replace('p.prep=.255','p.prep=.32').replace('Space to rise','G to glide').replace('tip(small()', 'if(!prefs.clearView)tip(small()'));
+ after(3757,"if(cue.textContent&&document.body.classList.contains('usingPad'))cue.textContent=padControl.guide(cue.textContent)");
+ replace(3796,3796,at(3796).replace('ping(240,88,.48);','').replace('p.prep=.255','p.prep=.32')
+   .replace(/tip\(small\(\).*?,3\.5\)/,"if(!prefs.clearView)tip(padControl.guide(small()?'Hold SWING + JUMP to launch high':'Hold E to swing  •  Hold Space for a high launch'),3.5)"));
  replace(4017,4072,'');replace(4085,4122,'');
  after(4130,`if(!back||!$('loadState').hidden)return;
  if(optionsOpen){if(k==='Escape'&&!e.repeat)options(false);return}

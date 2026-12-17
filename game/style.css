@@ -117,3 +117,7 @@ body[data-ink] #tools #quality{background:#1a1431df}
  #hud #junction #openChart{border:none;padding:5px}
 }
 @media(max-height:345px){#hud #junction #radar{width:58px}}
+#padHelp{display:none}
+body.usingPad #keys,body.usingPad #mhelp{display:none!important}
+body.usingPad #padHelp{display:block;font:600 clamp(12px,1.06vw,20px)/1.92 Arial;color:white}
+body.usingPad [data-pad-focus]{outline:3px solid #ffe06c!important;outline-offset:3px;box-shadow:0 0 0 6px #0a1228bd!important}

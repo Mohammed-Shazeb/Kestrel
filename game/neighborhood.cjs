@@ -1,5 +1,6 @@
 // Source patches against Open Skies. Coordinates and scales are in meters.
 module.exports = (replace,after,at,read) => {
+ require('./streets.cjs')(replace,after,read);
  // The pedestrian meshes encode a signed joint index and stature in the
  // per-vertex data. Parent rotations keep the elbows and knees connected.
  replace(443,447,`
@@ -104,7 +105,9 @@ module.exports = (replace,after,at,read) => {
    if(waterAt(x,z))return .02;
    if(z>0&&z<1440&&abs(x)<552){
      const t=z%72;
-     return (z<648||z>1080)&&abs(x)>=12.65&&abs(x)<18&&t>5&&t<67?.16:0
+     if((z<648||z>1080)&&abs(x)>=12.65&&abs(x)<18&&t>5&&t<67)return .16;
+     if(abs(x)>=18&&abs((abs(x)+26)%68-34)>5.15&&t>5.15&&t<66.85)return .128;
+     return 0
    }
    const lot=pavements.get(cellId(floor((x-Math.sign(x)*8)/68),floor(z/72)));
    if(!lot)return 0;
@@ -334,7 +337,7 @@ module.exports = (replace,after,at,read) => {
     streetProp(tx,tz,.21,.21,(4+rand(k+67)*6)*.77)
   }
  }
- if(type==='water'&&onPier(x,z,j))rooftop(x,z,34,8,.46,0);
+   if(type==='water'&&onPier(x,z,j))rooftop(x,z,34,8,.46,0);
  `);
  after(1092,`
  let cap=obj.tier,H=cap?cap.h:height,rw=cap?cap.w:lot.w,rd=cap?cap.d:lot.d;
@@ -357,7 +360,7 @@ module.exports = (replace,after,at,read) => {
 
  // Localized signal cycles move complete platoons from stop line to stop line.
  // Poses are shared by rendering and collision.
- replace(1971,1971,`box(x-.11,3.65,j-.33,x+.11,3.86,j+.33,16,s>0?safeMint:rear)`);
+ replace(1970,1971,`sideWalkLight(x,j,s)`);
  replace(1975,2027,`
  const gridTraffic=new Map();
  function avenueX(i){return i?streetX(i):0}
@@ -375,6 +378,7 @@ module.exports = (replace,after,at,read) => {
    if(block.length){
      gridTraffic.set(cellId(i,j),block);
      for(let b of block)if(b.sidewalk){
+       furnishBlock(b);
        for(let side of [-1,1])for(let d of [-18,17]){
          streetProp(b.x+(b.axis?d:side*5.7),b.z+(b.axis?-side*5.7:d),.128,.128,5.78)
        }
@@ -430,7 +434,7 @@ module.exports = (replace,after,at,read) => {
          let stop=(axis?19:12.9)+row*8.45;
          let u=clamp((phase-axis*10-.24*row-q*.13-.184*(sign+1))/8.09);
          let easing=u*u*(3-2*u);
-         let d=(easing-.5)*b.span*sign-stop*sign,lat=(main?[2.52,5.98,8.76][q]:2.48)*sign;
+         let d=(easing-.5)*b.span*sign-stop*sign,lat=(main?[2.28,6.15,10.14][q]:2.48)*sign;
          let X=b.x+(axis?d:lat),Z=b.z+base+(axis?-lat:d);
          if(abs(X-x)>range||abs(Z-z)>range)continue;
          let localZ=route?Z:Z-base;
@@ -441,7 +445,7 @@ module.exports = (replace,after,at,read) => {
          if(localZ>=-1224&&localZ< -432&&abs(X)<207)continue;
          let id=floor(seedHash*120+row*47)%120;
          if(!main&&id%5===0)continue;
-         let type=id%11<4?0:1+id%5;
+         let type=main&&q===2?0:main?[1,2,3,5,0,2,1][id%7]:id%11<4?0:1+id%5;
          let speed=6*u*(1-u)*b.span/8.09;
          let midX=axis?X:b.x,level=axis?(crossLink(X,localZ)?.11:0):roadHeight(midX,localZ);
          let key=((ordinal*83+(axis?b.j:b.i))*100+axis*40+q*4+row)*2+(sign+1)*.5;
@@ -512,7 +516,10 @@ module.exports = (replace,after,at,read) => {
    for(let b of trafficNear(a.x,a.z,range)){
      let x=b.x-a.x,z=b.z+base-a.z;
      if(abs(x)>range+40||abs(z)>range+40||x*yaw+z*pitch< -46)continue;
-     if(b.sidewalk)place(crossRoad,b.x,b.z+base,b.axis);
+     if(b.sidewalk){
+       place(crossRoad,b.x,b.z+base,b.axis);
+       if(b.furniture&&abs(x)<73&&abs(z)<83&&a.y<53)place(b.furniture,b.x,b.z+base,b.axis);
+     }
      if(abs(x)<89&&abs(z)<109)drawCrowd(a,t,b,base,place)
    }
    uf(world,'rotation',0);

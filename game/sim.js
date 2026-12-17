@@ -2,6 +2,15 @@ const tick=1/120,prevP={},prevR={};
 let debt=0,simOwner=null,lastStep=0;
 function clearInterpolation(){debt=0;simOwner=null;prevP.x=prevR.theta=undefined;wake.reset()}
 function simulate(seconds,isStory){
+ // Share all existing action and collision code without mutating physical
+ // key states. A phase change may intentionally replace held during a step.
+ if(!padControl.keys)return advancePhysics(seconds,isStory);
+ const input=held,combined=Object.assign(Object.create(input),padControl.keys);
+ held=combined;
+ try{return advancePhysics(seconds,isStory)}
+ finally{if(held===combined)held=input}
+}
+function advancePhysics(seconds,isStory){
   if(simOwner!==p){simOwner=p;prevP.x=prevR.theta=undefined;debt=0}
   const main=p,a=arc;
   debt=Math.min(debt+seconds,tick*12);
@@ -49,6 +58,7 @@ function loop(now){
  let real=(now-last)/1000;last=now;
  const dt=Math.min(.1,Math.max(0,real||.016));syncPlayer();
  requestAnimationFrame(loop);
+ padControl.poll(dt,now);
  if(mapOpen||optionsOpen||document.hidden)return;
  observeFrame(real);
  const begin=performance.now();
@@ -67,7 +77,7 @@ function loop(now){
      let age=(p.z-rope.z)/Math.max(20,p.v),phase=route&&linePhase(route,rope);
      let hot=phase?phase.quality>.38&&!rope.corner:age>.105&&age<.52;
      $('charge').classList.toggle('hot',hot);
-     $('timing').textContent=hot?'RELEASE':(phase?phase.angle<.16:age<.105)?'HOLD':'LET GO';
+     $('timing').textContent=hot?(rope.reel?'LAUNCH':'RELEASE'):(phase?phase.angle<.16:age<.105)?'HOLD':'LET GO';
      $('bar').style.transform='scaleX('+clamp(1+(p.z-rope.z-.1*p.v)/(rope.reach+.1*p.v))+')'
    }
    if(now-lastHud>90){

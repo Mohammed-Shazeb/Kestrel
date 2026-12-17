@@ -42,7 +42,18 @@ function releaseArc(r,b,manual,open){
  const grade=open?quality:0;
  const sweep=use*clamp(((manual?.95:.63)-angle-.2*rush)*.76,0,manual?.055+.255*late:.079+.048*rush);
  const gain=grade*(manual?(4+.112*Math.min(speed,65))*(1-.56*late):3.7)*(1-.86*rush);
- const up=(speed+gain)*sin(angle+sweep);
+ // Reeling stores one launch per grip. A short tap stays queued through
+ // the bottom of the arc. A taut line and a rising release pay out more.
+ const charge=open&&b.reel?clamp(b.reel/.19):0;
+ const takeoff=b.fromGround?sweepEase(b.age,.08,.21):0;
+ const load=Math.max(loaded,sweepEase(b.peak||0,.15,.67)*sweepEase(b.age,.1,.29),takeoff);
+ const spring=open?load*sweepEase(p.vy,-16,7):0;
+ const rising=(speed+gain)*sin(angle+sweep);
+ const bonus=spring*(charge*(14+5*sweepEase(speed,20,57))+
+    (manual?6.4:takeoff*5.4)+(manual?3.2*(1-late):0));
+ const lift=Math.min(bonus,Math.max(0,flightLimits.up-rising));
+ const up=rising+lift;
+ if(charge&&lift>0)airJump=false;
  r.flow=clamp((r.flow||0)+(grade-.26)*(manual?.33:.145),0,manual?1:Math.max(.64,r.flow||0));
  r.releasePower=open?clamp(.22*use+.65*grade+.30*sweepEase(up,4,19)*loaded):0;
  r.releaseSpin=abs(p.steer)>.53?2:manual&&late>.65?0:(r.flips||0)%3;
@@ -66,8 +77,11 @@ function releaseArc(r,b,manual,open){
    const coast=clamp((up+2)/28,.30,1.04);
    r.crest=elapsed+Math.max(r.flipDuration,coast);
  }
- if(manual&&grade>.65&&!prefs.clearView)tip(late>.6?'High release':'Fast release',.64);
- r.follow=(sweep||gain)?{age:0,span:.146+.033*rush,gain,sweep}:null;
+ if(!prefs.clearView){
+   if(charge&&lift>4)tip('High launch',.64);
+   else if(manual&&grade>.65)tip(late>.6?'High release':'Fast release',.64);
+ }
+ r.follow=(sweep||gain||lift)?{age:0,span:.146+.033*rush,gain,sweep,lift}:null;
  r.quality=grade;
  r.autowing=open&&b.age>.12;
  p.released=r.releasedAt=elapsed
@@ -85,7 +99,7 @@ function releaseFollow(r,dt){
  const angle=f.sweep*share,cs=cos(angle),sn=sin(angle),speed=Math.hypot(planar,p.vy);
  const pay=1+f.gain*share/speed;
  const scale=pay*Math.max(0,cs-sn*p.vy/planar);
- r.dx*=scale;r.dz*=scale;p.vy=pay*(p.vy*cs+planar*sn)
+ r.dx*=scale;r.dz*=scale;p.vy=pay*(p.vy*cs+planar*sn)+f.lift*share
 }
 // A small, coarse simulation at cast time rejects tempting grips that would
 // drag a fast fall into a parapet or immediately hide the line behind a roof.

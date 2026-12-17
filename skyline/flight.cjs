@@ -129,7 +129,9 @@ const errors=[];
     // immediately outside the body's collision surface on the same avenue.
     let parked=[];
     sideCars(0,165,10,96,(x,z,axis,sign,type,v,h,key)=>{
-      if(!axis&&v===0&&h===0&&abs(x)===2.52&&abs(z-165)<76)
+      // Find a stopped vehicle between the double yellow and the first
+      // white divider. The lane centre can shift as the road is repainted.
+      if(!axis&&v===0&&h===0&&abs(x)>1.3&&abs(x)<3.15&&abs(z-165)<76)
         parked.push({x,z,sign,type,key})
     });
     check(parked.length>0,'standing traffic fixture');

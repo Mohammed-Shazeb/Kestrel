@@ -153,6 +153,7 @@ function latch(){
  if(target.fast>.36&&p.vy< -29)r.caught=elapsed;
  placeCab();
  if(ground||r.water){
+  target.fromGround=true;
   ground=false;r.water=false;p.vy=17.5;p.jumpAt=elapsed;
   const push=clamp(8-r.dx*sin(r.theta)-r.dz*cos(r.theta),0,8);
   r.dx+=push*sin(r.theta);r.dz+=push*cos(r.theta)
@@ -164,12 +165,16 @@ function unhook(kick=false,allowWings=true){
  const age=rope.age;
  if(age>.18&&allowWings){chain++;p.trick=0;p.trickLen=.44}
  releaseArc(r,rope,!!p.manual,allowWings);
- if(kick){p.vy=Math.min(34,p.vy+9.2);airJump=false}
+ if(kick&&airJump){p.vy=Math.min(flightLimits.up,p.vy+9.2);airJump=false}
  p.manual=false;cool=allowWings?.115:.059;rope=null
 }
 function roamJump(){
  const r=route;if(!r||p.prep>0||r.glide)return;
- if(rope||r.zip)return; // Hold Space to reel. Release E to let go.
+ if(r.zip)return;
+ if(rope){
+  if(!rope.corner)rope.reel=Math.max(rope.reel||0,.135);
+  return
+ }
  if(r.perched){
    p.vy=18.6;p.jumpAt=r.launch=elapsed;r.perched=ground=false;airJump=true;
    r.dx=sin(r.theta)*20;r.dz=cos(r.theta)*20;p.v=20;return
@@ -179,7 +184,14 @@ function roamJump(){
   ground=false;airJump=false;p.jumpAt=elapsed;return
  }
  if(ground||airJump||r.water){
-  p.jumpAt=elapsed;p.trick=0;p.vy=ground||r.water?14.8:clamp(p.vy+10.4,10,21);
+  p.jumpAt=elapsed;p.trick=0;
+  if(ground||r.water)p.vy=14.8;
+  else {
+   // Allow a jump just after the web comes off. Never cap an existing
+   // upward launch at the ordinary double-jump speed.
+   const web=elapsed-r.releasedAt<.42&&(r.quality>.1||r.follow);
+   p.vy=web?clamp(p.vy+13.5,10,flightLimits.up):Math.max(p.vy,clamp(p.vy+10.4,10,21))
+  }
   if(!ground)airJump=false;
   ground=false;r.water=false;r.autowing=false;
  }
@@ -226,7 +238,7 @@ function ropeStep(r,dt,up){
  if(b.corner){sweepCorner(r,b,dt);return}
  const cruise=clamp(Math.hypot(r.dx,r.dz)/75);
  const exit=clamp(9+cruise*7.4+Math.max(0,dy-31)*.21,11,23);
- if(assist&&b.age>.225&&(ahead< -exit&&p.vy>6||p.vy>26||ahead< -31||b.age>2.82)){
+ if(assist&&b.age>.225&&(ahead< -exit&&p.vy>6||p.vy>(b.reel?30:26)||ahead< -31||b.age>2.82)){
    unhook();return
  }
  pullLine(r,b,dt,up,dx,dy,dz,d,ahead)
@@ -290,7 +302,7 @@ function freeStep(dt){
  elapsed+=dt;cool-=dt;tipTimer-=dt;flip-=dt;r.wallDelay-=dt;
  refreshFlight(r);
  const oldX=r.x,oldZ=r.z,oldy=p.y,was=ground,carried=r.carried;
- let steering=clamp(Number(!!(held.KeyD||held.ArrowRight))-Number(!!(held.KeyA||held.ArrowLeft))+(drag?.x||0),-1,1);
+ let steering=clamp(Number(!!(held.KeyD||held.ArrowRight))-Number(!!(held.KeyA||held.ArrowLeft))+(drag?.x||0)+padControl.steer,-1,1);
  const up=!!(held.Space||held.Lift),brake=!!(held.KeyS||held.ArrowDown||held.Brake);
  const dive=!!(held.KeyFalling||held.KeyQ||held.Dive)&&!ground&&!r.water;
  const swing=!!(held.KeyE||held.Mouse)&&!brake&&!dive&&!r.zip&&!r.zipping;
@@ -315,6 +327,7 @@ function freeStep(dt){
  r.airTime=ground?0:r.airTime+dt;
  if(!swing){p.locked=false;r.crest=0}
  if(elapsed-r.releasedAt>3.1&&!rope)r.flow=Math.max(0,r.flow-dt*.215);
+ if(rope&&up&&!rope.corner)rope.reel=Math.min(.19,(rope.reel||0)+dt);
  if(rope&&!swing){p.manual=true;unhook(false,!brake&&!dive)}
  r.diving=dive;r.reverse=false;
  if(dive||brake||manualWing||r.zip){r.follow=null;r.flipDuration=0}
@@ -420,7 +433,7 @@ function freeStep(dt){
    r.splashAt=elapsed;r.stroke=0;
    r.follow=null;r.glide=r.autowing=r.diving=false;r.wingState='folded';
    r.wings=r.wall=r.airTime=r.flipDuration=r.quality=r.flow=chain=0;
-   if(!r.swimHint){tip('Swim  W  /  Sprint  Shift  /  Leap  Space',2.8);r.swimHint=true}
+   if(!r.swimHint){tip(padControl.guide('Swim  W  /  Sprint  Shift  /  Leap  Space'),2.8);r.swimHint=true}
   }
   ground=false;airJump=true;
   r.swimSpeed=sweepEase(p.v,.12,3.65);
