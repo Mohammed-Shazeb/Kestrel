@@ -1,0 +1,15 @@
+{
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "esbuild-wasm": "^0.28.2",
+    "gltf-validator": "^2.0.0-dev.3.10",
+    "playwright": "^1.66.0",
+    "three": "^0.179.1"
+  },
+  "name": "kestrel-open-skies",
+  "private": true,
+  "scripts": {
+    "build": "node game/math.cjs && node game/build.cjs && node skyline/pages.cjs",
+    "test": "node skyline/qa.cjs swing-check flight action filament story"
+  }
+}

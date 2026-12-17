@@ -1,0 +1,54 @@
+<style>
+#skyTour,#skyStrip{position:fixed;z-index:24;font:700 12px Arial,sans-serif;letter-spacing:1px;color:#fff;background:#0b1325e8;border:1px solid #ffffff42;border-radius:7px;padding:11px 15px}
+#skyTour{right:16px;bottom:14px;cursor:pointer}#skyTour span,#skyStrip b{color:#ffda85}#skyStrip{bottom:14px;left:16px;align-items:center;gap:13px;display:flex}
+#skyStrip button{font:inherit;letter-spacing:inherit;color:#fff;background:#ffffff17;border:0;border-radius:4px;padding:8px;cursor:pointer}
+#skyStrip button:hover,#skyTour:hover{background:#213854}
+body:not(.onTour) #skyStrip,body.onTour #panel,body.onTour #tools,body.onTour #skyTour,#skyTour[hidden]{display:none!important}
+@media(max-width:800px),(pointer:coarse){#skyTour,#skyStrip{display:none!important}}
+</style>
+<button hidden id="skyTour"><span>▶</span> CITY TOUR</button>
+<div id="skyStrip"><b id="viewLabel"></b><button id="viewLeft" aria-label="Previous view">←</button><button id="viewRight" aria-label="Next view">→</button><button id="viewPause">PAUSE</button><button id="viewClose">EXIT</button></div>
+<script>
+const cityShots=[
+ ['MIDTOWN',2,[0,121,199,-.57,.27],[0,109,234,-.63,.32]],
+ ['BROADWAY',0,[0,3,167,.29,-.52],[0,6,209,-.27,-.46]],
+ ['TIMES SQUARE',1,[38,4,84,0,-.36],[38,12,91,.08,-.29]],
+ ['ROOFTOPS',0,[-90,171,315,1.06,.52],[-90,158,329,1.2,.44]],
+ ['SEVENTH AVE',2,[0,55,177,-.02,.13],[0,79,285,.09,.03]]
+];
+let tourIndex=0,tourAge=0,tourPaused=false,savedLight;
+function tourCut(i){
+ tourIndex=(i+cityShots.length)%cityShots.length;tourAge=0;
+ const [name,l]=cityShots[tourIndex];$('viewLabel').textContent=name;
+ lightMode=l;theme=l===1?2:1;syncPlayer();environment()
+}
+function stopTour(){
+ skylineTour=false;document.body.classList.remove('onTour');
+ lightMode=savedLight;theme=savedLight===1?2:1;syncPlayer();environment();camera(1);ui();last=performance.now()
+}
+function renderTour(dt){
+ if(!tourPaused){time+=dt;tourAge+=dt;if(tourAge>=7)tourCut(tourIndex+1)}
+ const [name,l,a,b]=cityShots[tourIndex],u=tourAge/7;
+ const [x,y,z,yaw,pitch]=a.map((v,i)=>v+(b[i]-v)*u);
+ paint({...cam,x,y,z,yaw,pitch,roll:0,f:.79},time,0,dt)
+}
+$('skyTour').onclick=()=>{
+ if(state!=='ready'||!back||optionsOpen||mapOpen)return;
+ savedLight=lightMode;skylineTour=true;tourPaused=false;
+ $('viewPause').textContent='PAUSE';document.body.classList.add('onTour');
+ ctx.clearRect(0,0,w,h);tourCut(0)
+};
+$('viewClose').onclick=stopTour;
+$('viewLeft').onclick=()=>tourCut(tourIndex-1);
+$('viewRight').onclick=()=>tourCut(tourIndex+1);
+$('viewPause').onclick=()=>{tourPaused=!tourPaused;$('viewPause').textContent=tourPaused?'PLAY':'PAUSE'};
+addEventListener('keydown',e=>{
+ if(!skylineTour||e.ctrlKey||e.metaKey)return;
+ e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
+ 
+ if(e.code==='ArrowRight')tourCut(tourIndex+1);
+ if(e.code==='ArrowLeft')tourCut(tourIndex-1);
+ if(e.code==='Space')$('viewPause').click();
+ if(e.code==='Escape')stopTour()
+},true);
+</script>

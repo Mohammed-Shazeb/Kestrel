@@ -1,0 +1,40 @@
+<output id="telemetry" hidden style="position:fixed;top:72px;right:14px;z-index:22;background:#081629de;white-space:pre;padding:9px;color:#fff;font:12px/1.6 Consolas,monospace;pointer-events:none;border-radius:6px"></output>
+<section id="optionsSheet" hidden role="dialog" aria-modal="true" aria-labelledby="optTitle">
+ <div id="optionPage">
+  <div class="optHeading"><h2 id="optTitle">Flight settings</h2><button id="optClose" aria-label="Close settings">✕</button></div>
+  <div class="optGrid">
+    <div><h3>Traversal</h3>
+     <label><input type="checkbox" id="monitor"> Performance monitor (I)</label>
+     <label><input type="checkbox" id="paint"> Illustrated suits</label>
+     <label><input type="checkbox" id="clearView"> Minimal flight HUD</label>
+     <label><input type="checkbox" id="autoGlide"> Auto glide after release</label>
+     <label><input type="checkbox" id="reducedMotion"> Reduced camera motion</label>
+     <label><input type="checkbox" id="reducedFX"> Reduced effects</label>
+     <label><input type="checkbox" id="windSwitch"> Wind trails</label>
+    </div>
+    <div id="mixPanel"><h3>Sound</h3>
+     <label><input type="checkbox" id="audioMute"> Mute all <span class="mixKey">M</span></label>
+     <label class="mixRow">Hero voice<input type="range" id="voiceLevel" min="0" max="100"><output for="voiceLevel"></output></label>
+     <label class="mixRow">Effects<input type="range" id="effectLevel" min="0" max="100"><output for="effectLevel"></output></label>
+     <label class="mixRow">City<input type="range" id="cityLevel" min="0" max="100"><output for="cityLevel"></output></label>
+     <div class="mixListen"><button id="previewVoice">▶ Relay</button><button id="previewWeb">▶ Web shot</button></div>
+     <p id="audioNote" role="status" hidden></p>
+    </div>
+  </div>
+  <div><h3>Checkpoint transfer</h3>
+     <p>Keep a backup of both campaigns and your best distance. Import keeps the furthest progress and fastest times.</p>
+     <button id="saveOut">Export save</button> <button id="saveIn">Import save</button>
+     <input type="file" id="saveFile" accept=".json,application/json" hidden>
+     <p id="saveMsg" role="status"></p>
+  </div>
+  <h3>Free flight</h3>
+  <p>Release <b>E</b> as you start to rise for distance. Wait longer for height. A loaded swing with room to rotate gives a flip. With Swing assist, hold <b>A</b> or <b>D</b> on the line at a clear intersection to round the corner.</p>
+  <p><b>W</b> move · <b>A / D</b> steer · <b>S</b> brake or reverse · <b>Space</b> jump, reel or pull up · <b>E</b> swing · <b>G</b> glide · <b>Q</b> dive · <b>Shift</b> boost · <b>V</b> change hero · <b>C</b> center view · <b>Tab</b> map · <b>R</b> respawn</p>
+  <p>Press <b>X</b> to zip to a nearby roof. Hold <b>Space</b> as you arrive to spring off it. The side map follows your heading. Tap it for the full map. <b>T</b> switches between Day, Night and Sunset.</p>
+  <p>Hold the left mouse button to swing, drag to steer. Right-drag to look around. On touch, drag to steer and hold a movement button.</p>
+  <h3>Last Signal</h3>
+  <p><b>WASD</b> move · <b>J</b> strike or pull latch · <b>K</b> dodge, then <b>J</b> counter · <b>Space</b> leap in a fight · <b>L</b> pulse · <b>X</b> skip dialogue · <b>Esc</b> pause</p>
+  <p>In Blackout and the ambulance chase, the route leads forward. Steer with A / D. Hold W to dive or S to glide. X operates mission equipment.</p>
+ </div>
+</section>
+<div id="loadState" role="status"><strong>KESTREL</strong><span id="loadText">Preparing Manhattan…</span><button id="reloadGame" hidden>Retry</button></div>

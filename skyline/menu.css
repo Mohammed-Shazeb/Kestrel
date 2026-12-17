@@ -1,0 +1,40 @@
+#panel #choices .actions{
+ display:grid; grid-template-columns:1fr 1fr; align-items:stretch; gap:clamp(8px,.65vw,14px);
+ margin:1.35vh 0 .6vh; width:100%;
+}
+#panel #choices .actions button{
+ text-align:left; position:relative; display:flex; justify-content:center; flex-direction:column;
+ align-items:flex-start; width:100%; min-width:0; margin:0; border-radius:7px;
+ font:900 italic clamp(16px,1.31vw,25px)/1 Arial,sans-serif; letter-spacing:-.035em;
+ text-shadow:none; padding:.86em .77em; gap:.43em; transition:background .14s,transform .14s;
+}
+#panel #choices .actions button[hidden]{display:none}
+#panel #choices .actions button:focus-visible{outline:3px solid white;outline-offset:3px}
+#panel #choices .actions button:active{transform:translateY(2px)}
+#panel #choices .actions button::after{content:'→';font:normal 700 1.13em/1 Arial;position:absolute;top:.63em;right:.54em}
+#panel #choices .actions #play{border:1px solid transparent}
+#panel #choices .actions #play::after{content:'↗';font-size:.94em;top:.83em;right:.73em}
+#panel #choices .actions #play:only-child,#panel #choices .actions #play:has(+ [hidden]){grid-column:1/-1}
+#panel #choices .actions #storyStart{background:rgba(17,20,43,.77);border-color:#ffffff88}
+#panel #choices .actions #storyStart:hover{background:#353653}
+#panel #choices .actions small{
+ margin:0;font:700 clamp(11px,.78vw,15px)/1.2 Arial,sans-serif;letter-spacing:.025em;
+ text-transform:none;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+#panel #normalHint{color:#4b391d}
+#panel #chapter{margin:1vh 0 .42vh}
+#panel #reels{margin-left:auto}
+@media(max-width:1150px),(max-height:600px){
+ #panel #choices .actions button{font-size:15px; padding:.83em .65em}
+ #panel #choices .actions #storyStart:after{display:none}
+}
+@media(max-height:510px){
+ #panel #choices .actions button{padding:.69em}
+ #panel #choices .actions small{display:none}
+ #panel #choices .actions #play:after{top:.59em}
+}
+@media(max-height:410px){
+ #panel #chapter{margin:0}
+ #panel #choices .actions{margin:.46vh 0}
+}
+@media(max-width:380px){#panel #choices .actions button{font-size:14px}}
