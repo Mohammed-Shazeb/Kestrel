@@ -1,0 +1,19 @@
+vec3 gn=normalize(cross(dFdx(pos),dFdy(pos))+vec3(0.,1e-10,0.));
+if(detail>.5&&d<135.&&alpha>.9){
+ bool vehicle=k==25.||k==26.;
+ vec2 uvM=vehicle?st.xy:wp.xz+wp.y*vec2(.57,.71);
+ vec3 mapN=texture2D(finishMap,uvM*.34).rgb;
+ float roughness=vehicle?.17+.15*mapN.b:.53+.36*mapN.b;
+ vec3 nn=normalize(gn+(mapN.xzy-.5)*(vehicle?.012:.115));
+ vec3 wi=normalize(dusk?vec3(.3764,.36,1.):vec3(.54,.92,-.49));
+ vec3 wo=normalize(-pos),halfway=normalize(wi+wo);
+ float vh=max(dot(halfway,wo),0.),nh=max(dot(nn,halfway),0.);
+ float nl=max(dot(nn,wi),0.),nv=max(dot(nn,wo),.001);
+ float g=pow(roughness+1.,2.)*.125,a4=pow(roughness,4.);
+ float Dterm=a4/(3.14159*pow(nh*nh*(a4-1.)+1.,2.)+.00001);
+ float Gterm=nl/(nl*(1.-g)+g)*nv/(nv*(1.-g)+g);
+ float Fterm=.04+.96*pow(1.-vh,5.);
+ float highlight=min(.85,Dterm*Gterm*Fterm/(4.*nv));
+ vec3 lightColor=dusk?vec3(1.,.59,.34):night?vec3(.16,.25,.5):vec3(1.,.98,.92);
+ c+=(1.-smoothstep(42.,135.,d))*(lightColor*highlight+c*(nl-max(0.,dot(gn,wi)))*.58);
+}

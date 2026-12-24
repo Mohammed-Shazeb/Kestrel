@@ -1,0 +1,11 @@
+ const finish=gl.createTexture();let finishReady=false;
+ function bindFinish(){
+   gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,finish);
+   if(!finishReady){
+    let map=new Uint8Array(128*128*4),seed=351;
+    for(let i=0;i<map.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;map[i]=seed>>>24}
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,128,128,0,gl.RGBA,gl.UNSIGNED_BYTE,map);
+    gl.generateMipmap(gl.TEXTURE_2D);finishReady=true
+   }
+   gl.uniform1i(loc(world,'finishMap'),9);gl.activeTexture(gl.TEXTURE0);
+ }

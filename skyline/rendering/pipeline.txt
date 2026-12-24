@@ -1,0 +1,145 @@
+const hdrImages=ENV_DATA;
+function imageBytes(i){return Uint8Array.from(atob(hdrImages[i]),c=>c.charCodeAt(0))}
+const lensFX=(()=>{
+ const hdr=gl.getExtension('EXT_color_buffer_float')&&gl.getExtension('EXT_float_blend');
+ const pass=program(flat,`
+ varying vec2 uv;
+ uniform highp sampler2D zbuf;
+ uniform sampler2D src,history,environment;
+ uniform vec2 px,shift,oldShift;
+ uniform vec4 lens,lastLens;
+ uniform vec3 moveEye;
+ uniform float yaw,oldYaw,reverseZ,valid,strength,quality,night;
+ float dist(vec2 p){float d=texture2D(zbuf,p).r;return reverseZ>.5?.09/(d+.00003333333):.135/(1.00005-d);}
+ mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+ vec3 ray(vec2 p){
+   vec2 xy=rot(-lens.w)*((p-.5-shift)*vec2(lens.x,1.)/lens.y);
+   vec2 yz=rot(lens.z)*vec2(xy.y,1.);
+   return vec3(xy.x,yz);
+ }
+ vec2 project(vec3 q){
+   q.xz=rot(oldYaw)*q.xz;q.yz=rot(-lastLens.z)*q.yz;
+   return .5+oldShift+rot(lastLens.w)*q.xy*lastLens.y/(max(.01,q.z)*vec2(lastLens.x,1.));
+ }
+ vec3 probe(vec3 r,float bias){
+   vec4 e=texture2D(environment,vec2(.5+atan(r.x,r.z)/6.283185,.5+asin(clamp(r.y,-1.,1.))/3.141593),bias);
+   return min(vec3(3.),sqrt(e.rgb*e.a*32.));
+ }
+ float contact(vec2 d,float z){
+   float t=z-dist(uv+d);
+   return smoothstep(.012,.15,t)*(1.-smoothstep(.23,1.65,t));
+ }
+ void main(){
+   float z=dist(uv);
+   vec3 r=ray(uv);r.xz=rot(-yaw)*r.xz;
+   vec2 prev=project(r*z+moveEye);
+   vec2 velocity=prev-uv;
+   vec3 c=texture2D(src,uv).rgb;
+   vec2 x=vec2(px.x,0.),y=vec2(0.,px.y);
+   vec3 a=texture2D(src,uv+x).rgb,b=texture2D(src,uv-x).rgb,d=texture2D(src,uv+y).rgb,e=texture2D(src,uv-y).rgb;
+   vec3 low=min(c,min(min(a,b),min(d,e))),high=max(c,max(max(a,b),max(d,e)));
+   if(z<800.){
+     vec3 p=ray(uv)*z;
+     float zx=dist(uv+x),zy=dist(uv+y);
+     vec3 dx=ray(uv+x)*zx-p,dy=ray(uv+y)*zy-p;
+     vec3 n=normalize(cross(dy,dx)+vec3(0.,0.,1e-10));
+     n.xz=rot(-yaw)*n.xz;
+     float face=clamp(dot(-normalize(r),n),0.,1.);
+     float trust=1.-smoothstep(.012,.05,(abs(zx-z)+abs(zy-z))/z);
+     vec3 env=probe(reflect(normalize(r),n),3.);
+     vec3 ambient=probe(n,6.);
+     float F=.04+.96*pow(1.-face,5.);
+     c+=trust*(ambient*.064*c+env*F*.17)*mix(1.,.52,night);
+     if(z<115.){
+       vec2 s=px*clamp(.26*lens.y/(z*px.y),1.5,10.);
+       float ao=contact(s,z)+contact(-s,z)+contact(vec2(-s.x,s.y),z)+contact(vec2(s.x,-s.y),z);
+       if(quality>1.5)ao+=.55*(contact(s*.43,z)+contact(-s*.43,z));
+       c*=1.-.047*ao;
+       if(quality>1.5&&night<.5){
+         vec3 sun=normalize(vec3(.54,.92,-.49));
+         float hit=0.;
+         for(int i=1;i<=5;i++){
+           vec3 q=r*z+sun*(float(i)*.11);
+           vec3 local=q;local.xz=rot(yaw)*local.xz;local.yz=rot(-lens.z)*local.yz;
+           vec2 st=.5+shift+rot(lens.w)*local.xy*lens.y/(local.z*vec2(lens.x,1.));
+           float gap=local.z-dist(st);
+           hit=max(hit,smoothstep(.035,.085,gap)*(1.-smoothstep(.11,.36,gap)));
+         }
+         c*=1.-.19*hit*trust*max(0.,dot(n,sun));
+       }
+     }
+   }
+   float code=log2(1.+z)/12.;
+   if(valid>.5&&all(lessThan(abs(prev-.5),vec2(.499)))){
+     vec4 h=texture2D(history,prev);
+     float confidence=1.-smoothstep(.004,.021,abs(h.a-code));
+     vec3 clipped=clamp(h.rgb,low-.012,high+.022);
+     float weight=mix(.21,.73,smoothstep(5.,12.,z))*confidence*(1.-smoothstep(.06,.28,length(h.rgb-c)))*(1.-smoothstep(.01,.075,length(velocity)));
+     c=mix(c,clipped,weight);
+     vec2 vel=(velocity+shift-oldShift)/px;
+     float speed=length(vel);
+     if(strength>.001&&speed>1.4&&z>7.){
+       vec2 stepUV=px*vel/max(speed,.01)*min(5.,speed*strength)*smoothstep(7.,17.,z)*.5;
+       vec3 acc=c;float w=1.;
+       for(int i=-2;i<=2;i++){
+         if(i==0)continue;
+         vec2 q=uv+stepUV*float(i);
+         float m=.32*(1.-smoothstep(.025,.13,abs(dist(q)-z)/z));
+         acc+=texture2D(src,q).rgb*m;w+=m;
+       }
+       c=acc/w;
+     }
+   }
+   gl_FragColor=vec4(c,code);
+ }`);
+ let env=gl.createTexture(),mode=-1,old,idx=0,hist=[],j=[0,0],k=0;
+ function texture(t,filter){
+  gl.bindTexture(gl.TEXTURE_2D,t);
+  for(let axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+  for(let f of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,f,filter);
+ }
+ function resize(){
+  let w=canvas.width,h=canvas.height;
+  texture(depth,gl.NEAREST);
+  gl.texImage2D(gl.TEXTURE_2D,0,skylineClip?gl.DEPTH_COMPONENT32F:gl.DEPTH_COMPONENT24,w,h,0,gl.DEPTH_COMPONENT,skylineClip?gl.FLOAT:gl.UNSIGNED_INT,null);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depth,0);
+  for(let a of hist){gl.deleteTexture(a.t);gl.deleteFramebuffer(a.f)}
+  hist=[];old=null;
+  if(tier)for(let i=0;i<2;i++){
+    let t=gl.createTexture(),f=gl.createFramebuffer();texture(t,gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D,0,hdr?gl.RGBA16F:gl.RGBA8,w,h,0,gl.RGBA,hdr?gl.HALF_FLOAT:gl.UNSIGNED_BYTE,null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
+    hist.push({t,f});
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.bindTexture(gl.TEXTURE_2D,color);
+ }
+ function begin(){
+  let v=[[.125,-.375],[-.125,.375],[.375,.125],[-.375,-.125]][k++%4];
+  j=tier?[v[0]/canvas.width,v[1]/canvas.height]:[0,0];
+  for(let p of jitterPrograms){gl.useProgram(p);uf(p,'subpixel',...j)}
+ }
+ function run(a,dt){
+  if(!tier||!hist.length)return color;
+  let m=isSunset()?2:theme===2?1:0;
+  gl.useProgram(pass);gl.bindFramebuffer(gl.FRAMEBUFFER,hist[idx].f);
+  if(mode!==m){
+    texture(env,gl.LINEAR);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,512,256,0,gl.RGBA,gl.UNSIGNED_BYTE,imageBytes(m));
+    gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    mode=m;old=null;
+  }
+  let l=[w/h,a.f,a.pitch,a.roll],b=old||{...a,l,j};
+  let u=(name,...v)=>uf(pass,name,...v);
+  u('px',1/canvas.width,1/canvas.height);u('shift',...j);u('oldShift',...b.j);u('lens',...l);u('lastLens',...b.l);
+  u('yaw',a.yaw);u('oldYaw',b.yaw);u('moveEye',a.x-b.x,a.y-b.y,a.z-b.z);
+  u('reverseZ',skylineClip?1:0);u('quality',tier);u('night',m===1?1:0);
+  u('valid',old&&Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<14&&Math.cos(a.yaw-b.yaw)>.96?1:0);
+  u('strength',prefs.reducedFX||prefs.reducedMotion?0:Math.min(.48,.004/Math.max(.001,dt)));
+  for(let [name,i,t] of [['environment',3,env],['history',2,hist[1-idx].t],['zbuf',1,depth]]){
+   gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(loc(pass,name),i)
+  }
+  gl.activeTexture(gl.TEXTURE0);fullscreen(color);
+  old={...a,j,l};idx=1-idx;return hist[1-idx].t;
+ }
+ return {hdr,resize,begin,run,get jitter(){return j}};
+})();
+
